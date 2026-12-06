@@ -1,0 +1,117 @@
+// The Tree Card: the collectible face of a registered tree.
+import { RARITY } from './carbon.js';
+import { store } from './store.js';
+import { ripe } from './game.js';
+import { buildTree, drawTree, hashSeed, sigilSVG } from './fx.js';
+import { esc, fmtKg, fmtCoords, fmtDate, fmtLeaves, fmtInt } from './ui.js';
+
+const photoUrls = new Map();
+export async function photoUrl(tree) {
+  if (photoUrls.has(tree.id)) return photoUrls.get(tree.id);
+  const blob = await store.getPhoto(tree.id);
+  const url = blob ? URL.createObjectURL(blob) : tree.thumb;
+  photoUrls.set(tree.id, url);
+  return url;
+}
+
+const SOURCE = { ai: 'Arborion AI', map: 'OpenStreetMap record', steward: 'Steward field notes' };
+
+export function cardHTML(t) {
+  const r = RARITY[t.rarity];
+  return `
+  <div class="tcard-wrap">
+    <div class="tcard r-${r.key}" data-card="${esc(t.id)}" style="--rc:${r.color}" role="button" tabindex="0" aria-label="${esc(t.common)} card. Tap to turn over.">
+      <div class="tcard-inner">
+        <div class="tcard-face tcard-front">
+          <img class="tcard-photo" src="${esc(t.thumb)}" alt="Photo of the ${esc(t.common)}">
+          <div class="tcard-foil"></div><div class="tcard-glare"></div>
+          <div class="tcard-shade"></div>
+          <div class="tcard-top"><span class="badge">${r.name}</span><span class="token">${esc(t.token)}</span></div>
+          <div class="tcard-sigil">${sigilSVG(t.token, Math.sqrt(t.age) * 2.2, r.color)}</div>
+          <div class="tcard-bottom">
+            <div class="tcard-name">${esc(t.common)}</div>
+            <div class="tcard-sci">${esc(t.sci)}</div>
+            <div class="tcard-stats">
+              <div><b>${fmtKg(t.co2Year)}</b><span>CO₂ a year</span></div>
+              <div><b>${fmtInt(t.height)} m</b><span>tall</span></div>
+              <div><b>~${fmtInt(t.age)}</b><span>years old</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="tcard-face tcard-back">
+          <canvas></canvas>
+          <div class="back-title">Spirit of ${esc(t.token)}</div>
+          <dl>
+            <dt>CO₂ held in its wood</dt><dd>${fmtKg(t.co2Stored)}</dd>
+            <dt>Trunk</dt><dd>${fmtInt(t.dbh)} cm across</dd>
+            <dt>Where</dt><dd>${esc(t.place || fmtCoords(t.lat, t.lng))}</dd>
+            <dt>Position</dt><dd>${fmtCoords(t.lat, t.lng)} ±${fmtInt(t.accuracy)} m</dd>
+            <dt>Identified by</dt><dd>${SOURCE[t.idSource] || SOURCE.steward}</dd>
+            <dt>Registered</dt><dd>${fmtDate(t.mintedAt)}</dd>
+            <dt>Steward</dt><dd>${esc(t.ownerName)}</dd>
+            <dt>Photo fingerprint</dt><dd>${esc(t.photoHash.slice(0, 10))}…${esc(t.photoHash.slice(-6))}</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// Tilt, foil shimmer, flip, and the generative spirit tree on the back.
+export function bindCard(root, t) {
+  const card = root.querySelector('.tcard');
+  if (!card) return;
+  photoUrl(t).then((u) => { const img = card.querySelector('.tcard-photo'); if (img && u) img.src = u; });
+  let drawn = false;
+  const drawBack = () => {
+    if (drawn) return;
+    drawn = true;
+    const cv = card.querySelector('canvas');
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const rect = cv.getBoundingClientRect();
+    cv.width = Math.round(rect.width * dpr);
+    cv.height = Math.round(rect.height * dpr);
+    const ctx = cv.getContext('2d');
+    const tree = buildTree(hashSeed(t.token), { depth: 8 });
+    const size = Math.min(cv.width, cv.height) * 1.02;
+    const r = RARITY[t.rarity];
+    const t0 = performance.now();
+    const frame = (now) => {
+      const p = Math.min(1, (now - t0) / 1600);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      drawTree(ctx, tree, { x: (cv.width - size) / 2, y: cv.height - size, size, progress: p, leaf: r.color, time: now });
+      if (p < 1 && card.isConnected) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  };
+  const flip = () => { card.classList.toggle('flipped'); if (card.classList.contains('flipped')) setTimeout(drawBack, 120); };
+  card.addEventListener('click', flip);
+  card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+  card.addEventListener('pointermove', (e) => {
+    const b = card.getBoundingClientRect();
+    const x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+    card.classList.add('held');
+    card.style.setProperty('--mx', (x * 100).toFixed(1));
+    card.style.setProperty('--my', (y * 100).toFixed(1));
+    card.style.setProperty('--ry', `${((x - 0.5) * 16).toFixed(2)}deg`);
+    card.style.setProperty('--rx', `${((0.5 - y) * 12).toFixed(2)}deg`);
+  });
+  const rest = () => {
+    card.classList.remove('held');
+    for (const p of ['--mx', '--my', '--ry', '--rx']) card.style.removeProperty(p);
+  };
+  card.addEventListener('pointerleave', rest);
+  card.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') rest(); });
+}
+
+export function miniHTML(t, i = 0) {
+  const r = RARITY[t.rarity];
+  const rp = ripe(t);
+  return `
+  <button class="mini" data-tree="${esc(t.id)}" style="--rc:${r.color};animation-delay:${Math.min(i, 10) * 45}ms">
+    <img src="${esc(t.thumb)}" alt="" loading="lazy">
+    <span class="m-rar">${r.name}</span>
+    <span class="m-ripe" data-ripe="${esc(t.id)}"${rp < 0.001 ? ' hidden' : ''}>+${fmtLeaves(rp)}</span>
+    <span class="m-info"><span class="m-name">${esc(t.common)}</span><br><span class="m-co2">${fmtKg(t.co2Year)} CO₂ a year</span></span>
+  </button>`;
+}

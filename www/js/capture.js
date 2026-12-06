@@ -1,0 +1,483 @@
+// Capture flow: camera → position lock → registry and world-map checks → field notes → mint.
+import { speciesById, matchSpecies, searchSpecies, TYPE_LABEL } from './species.js';
+import { estimate, HUG, RARITY } from './carbon.js';
+import { state, RULES, nearbyTrees, mint, sha256Hex } from './game.js';
+import { wildNear, placeName } from './map.js';
+import { cardHTML, bindCard } from './card.js';
+import { growTree, hashSeed, burst, chime, buzz } from './fx.js';
+import { $, $$, esc, fmtKg, fmtInt, sleep, toast } from './ui.js';
+
+let root, s, opts;
+
+const heightWord = (h) => {
+  if (h < 2.5) return 'about as tall as you';
+  if (h < 4.5) return 'like a single-storey house';
+  const floors = Math.round(h / 3);
+  return floors > 24 ? 'a true giant' : `like a ${floors}-storey building`;
+};
+
+export function openCapture(options = {}) {
+  opts = options;
+  root = $('#capture');
+  s = { fix: null, geoErr: null, stream: null, watchId: null };
+  root.hidden = false;
+  startGeo();
+  cameraStep();
+}
+
+function close() {
+  stopCamera();
+  if (s.watchId != null) navigator.geolocation.clearWatch(s.watchId);
+  if (s.stopGrow) s.stopGrow();
+  if (s.stillUrl) URL.revokeObjectURL(s.stillUrl);
+  root.hidden = true;
+  root.innerHTML = '';
+  opts.onClose?.();
+}
+
+// ---------- position ----------
+function startGeo() {
+  if (!navigator.geolocation) { s.geoErr = { code: 0 }; return; }
+  s.watchId = navigator.geolocation.watchPosition(
+    (p) => {
+      const fix = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy || 999, at: Date.now() };
+      // keep the tightest recent fix rather than the latest one
+      if (!s.fix || fix.accuracy <= s.fix.accuracy * 1.4 || fix.at - s.fix.at > 15000) s.fix = fix;
+      s.geoErr = null;
+      opts.onFix?.(s.fix);
+      paintGps();
+    },
+    (err) => { s.geoErr = err; paintGps(); },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
+  );
+}
+
+function gpsState() {
+  if (s.fix) {
+    const a = Math.round(s.fix.accuracy);
+    if (a <= RULES.goodAccuracyM) return ['good', `Position locked ±${a} m`];
+    if (a <= RULES.weakAccuracyM) return ['weak', `Position ±${a} m`];
+    return ['weak', `Weak signal ±${a < 1000 ? a + ' m' : Math.round(a / 1000) + ' km'}`];
+  }
+  if (s.geoErr) return ['bad', s.geoErr.code === 1 ? 'Location is switched off' : 'No position yet'];
+  return ['wait', 'Finding you…'];
+}
+const gpsChip = () => { const [c, t] = gpsState(); return `<span class="gps ${c}"><i></i><span>${t}</span></span>`; };
+function paintGps() {
+  const el = root && $('.gps', root);
+  if (!el) return;
+  const [c, t] = gpsState();
+  el.className = `gps ${c}`;
+  el.lastElementChild.textContent = t;
+}
+async function waitFix(ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (s.fix && (s.fix.accuracy <= RULES.goodAccuracyM || Date.now() > end - ms * 0.45)) return s.fix;
+    if (s.geoErr?.code === 1) return null;
+    await sleep(200);
+  }
+  return s.fix;
+}
+
+// ---------- camera ----------
+function stopCamera() {
+  s.stream?.getTracks().forEach((t) => t.stop());
+  s.stream = null;
+}
+
+async function cameraStep() {
+  root.innerHTML = `
+    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">✕</button>${gpsChip()}</div>
+    <div class="cam">
+      <video playsinline muted autoplay></video>
+      <div class="frame"><i></i><i></i><i></i><i></i></div>
+      <div class="cam-hint">Stand back and fit the whole tree in the frame</div>
+      <div class="cam-bar">
+        <label class="cam-alt" hidden>Use a photo<input type="file" accept="image/*" capture="environment" hidden></label>
+        <button class="shutter" aria-label="Take the photo" disabled></button>
+      </div>
+    </div>`;
+  $('[data-x]', root).onclick = close;
+  const video = $('video', root), shutter = $('.shutter', root), alt = $('.cam-alt', root);
+  $('input[type=file]', root).onchange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try { await takeFrom(await createImageBitmap(file, { imageOrientation: 'from-image' })); } catch { toast("That photo couldn't be read"); }
+  };
+  shutter.onclick = async () => {
+    shutter.disabled = true;
+    chime('shutter');
+    buzz(15);
+    await takeFrom(video);
+  };
+  try {
+    if (!s.stream) {
+      s.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    }
+    if (root.hidden) { stopCamera(); return; }
+    video.srcObject = s.stream;
+    await video.play().catch(() => {});
+    shutter.disabled = false;
+  } catch {
+    alt.hidden = false;
+    video.remove();
+    $('.frame', root).remove();
+    $('.cam-hint', root).remove();
+    $('.cam', root).insertAdjacentHTML('afterbegin', `<div class="cam-msg"><h3>The camera is not available</h3><p>Allow camera access for Arborion in your browser settings, or choose a photo you have just taken of the tree.</p></div>`);
+    shutter.remove();
+  }
+}
+
+function drawScaled(src, maxSide) {
+  const sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
+  const k = Math.min(1, maxSide / Math.max(sw, sh));
+  const c = document.createElement('canvas');
+  c.width = Math.round(sw * k);
+  c.height = Math.round(sh * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+
+async function takeFrom(src) {
+  const full = drawScaled(src, 1440);
+  s.photo = await new Promise((res) => full.toBlob(res, 'image/jpeg', 0.86));
+  s.thumb = drawScaled(full, 420).toDataURL('image/jpeg', 0.72);
+  s.aiImage = drawScaled(full, 1024).toDataURL('image/jpeg', 0.8);
+  s.photoHash = await sha256Hex(s.photo);
+  if (s.stillUrl) URL.revokeObjectURL(s.stillUrl);
+  s.stillUrl = URL.createObjectURL(s.photo);
+  stopCamera();
+  scanStep();
+}
+
+// ---------- scan ----------
+async function identify(image, lat, lng) {
+  const url = window.ARBORION?.identifyUrl;
+  if (!url) return null;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 30000);
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, lat, lng }), signal: ctl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const j = await res.json();
+    return typeof j === 'object' && j ? j : null;
+  } catch { return null; }
+}
+
+const num = (v, lo, hi) => { const n = parseFloat(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
+
+function readWild(w) {
+  const t = w.tags;
+  const text = [t.species, t['species:en'], t.taxon, t.genus, t['genus:en']].filter(Boolean);
+  const sp = matchSpecies(...text);
+  let circ = num(t.circumference, 0.05, 3000);
+  if (circ && circ > 30) circ /= 100; // some mappers enter centimetres
+  return {
+    sp,
+    label: t['species:en'] || t.species || t.taxon || t['genus:en'] || t.genus || '',
+    sci: t.species || t.taxon || t.genus || '',
+    fallback: t.leaf_type === 'needleleaved' ? 'unknown-conifer' : t.leaf_type === 'palm' ? 'unknown-palm' : 'unknown-broadleaf',
+    dbh: circ ? (circ / Math.PI) * 100 : null,
+    height: num(t.height, 1, 115),
+  };
+}
+
+async function scanStep() {
+  root.innerHTML = `
+    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">✕</button>${gpsChip()}</div>
+    <div class="cam">
+      <img class="still" src="${s.stillUrl}" alt="">
+      <div class="scan-veil"></div><div class="scan-line"></div>
+      <div class="scan-rings"><i></i><i></i><i></i></div>
+      <div class="scan-log"></div>
+    </div>`;
+  $('[data-x]', root).onclick = close;
+  const logEl = $('.scan-log', root);
+  const log = (text) => {
+    const el = document.createElement('div');
+    el.textContent = text;
+    logEl.appendChild(el);
+    return { ok: (t) => { el.className = 'ok'; if (t) el.textContent = t; }, warn: (t) => { el.className = 'warn'; if (t) el.textContent = t; } };
+  };
+  const started = Date.now();
+  const alive = () => !root.hidden && logEl.isConnected;
+
+  const l1 = log('Locking your position…');
+  const fix = await waitFix(12000);
+  if (!alive()) return;
+  if (!fix) return noLocation();
+  const acc = Math.round(fix.accuracy);
+  if (acc <= RULES.goodAccuracyM) l1.ok(`Position locked ±${acc} m`); else l1.warn(`Position is rough: ±${acc < 1000 ? acc + ' m' : Math.round(acc / 1000) + ' km'}`);
+  Object.assign(s, { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, osmId: null, wild: null });
+
+  const l2 = log('Looking for it on the world map…');
+  const claimed = new Set(state.trees.map((t) => t.osmId).filter(Boolean));
+  const [wild, place] = await Promise.all([wildNear(fix.lat, fix.lng, 14).catch(() => []), placeName(fix.lat, fix.lng)]);
+  if (!alive()) return;
+  s.place = place;
+  const w = wild.find((x) => !claimed.has(x.id));
+  if (w) {
+    s.wild = readWild(w);
+    s.osmId = w.id;
+    s.lat = w.lat; s.lng = w.lng; // the mapped position beats a phone fix
+    l2.ok(s.wild.label ? `Matched a mapped tree: ${s.wild.label}` : 'Matched a tree on the world map');
+  } else l2.ok('Uncharted: you are the first to map it');
+
+  const l3 = log('Checking the registry…');
+  await sleep(450);
+  const near = nearbyTrees(s.lat, s.lng, RULES.dupAskM);
+  if (!alive()) return;
+  if (near.length) l3.warn(near.length === 1 ? 'A registered tree is very close' : `${near.length} registered trees are very close`);
+  else l3.ok('No tree is registered on this spot');
+
+  s.ai = null;
+  if (window.ARBORION?.identifyUrl) {
+    const l4 = log('Reading bark, leaves and crown…');
+    s.ai = await identify(s.aiImage, s.lat, s.lng);
+    if (!alive()) return;
+    if (s.ai?.common) l4.ok(`It looks like a ${s.ai.common}`); else l4.warn('Could not identify it: you can tell us');
+  }
+
+  await sleep(Math.max(0, 2300 - (Date.now() - started)));
+  if (!alive()) return;
+  const blocked = near.filter((n) => n.dist <= RULES.dupBlockM);
+  if (blocked.length) return dupeStep(blocked, true);
+  if (near.length) return dupeStep(near, false);
+  prefill();
+  notesStep();
+}
+
+function noLocation() {
+  const denied = s.geoErr?.code === 1;
+  root.innerHTML = `
+    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">✕</button>${gpsChip()}</div>
+    <div class="cam"><img class="still" src="${s.stillUrl}" alt=""><div class="scan-veil"></div>
+      <div class="cam-msg"><h3>We couldn't find where you are</h3>
+      <p>${denied ? 'Location access is switched off for Arborion. Turn it on in your browser or phone settings: every tree needs a position so it can only be registered once.' : 'Your phone has no position yet. Step out from under cover, wait a moment and try again.'}</p>
+      <button class="btn primary" data-retry>Try again</button></div>
+    </div>`;
+  $('[data-x]', root).onclick = close;
+  $('[data-retry]', root).onclick = () => {
+    if (s.watchId != null) navigator.geolocation.clearWatch(s.watchId);
+    s.geoErr = null;
+    startGeo();
+    scanStep();
+  };
+}
+
+// ---------- duplicates ----------
+function dupeStep(list, blocked) {
+  root.innerHTML = `
+    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">✕</button>${gpsChip()}</div>
+    <div class="cap-scroll">
+      <div class="eyebrow">${blocked ? 'Already registered' : 'One moment'}</div>
+      <h2>${blocked ? 'This tree already has a steward' : 'Is it one of these?'}</h2>
+      <p class="sub">${blocked
+        ? 'A tree is registered on this exact spot, and each tree can only be registered once.'
+        : 'These registered trees are within a few steps of you. Phone positions drift, so please check before registering a new one.'}</p>
+      <div class="dupe-list">
+        ${list.map(({ tree, dist }) => `
+          <button class="dupe" data-tree="${esc(tree.id)}">
+            <img src="${esc(tree.thumb)}" alt="">
+            <span><b>${esc(tree.common)}</b><span>${esc(tree.token)} · ${fmtInt(Math.max(1, dist))} m away · steward ${esc(tree.ownerName)}</span></span>
+          </button>`).join('')}
+      </div>
+    </div>
+    <div class="cap-foot"><div style="gap:10px;flex-direction:column">
+      ${blocked ? '' : '<button class="btn primary wide" data-diff>No, mine is a different tree</button>'}
+      <button class="btn wide" data-x2>${blocked ? 'Back to the map' : 'Cancel'}</button>
+    </div></div>`;
+  $('[data-x]', root).onclick = close;
+  $('[data-x2]', root).onclick = close;
+  $$('[data-tree]', root).forEach((b) => (b.onclick = () => { const id = b.dataset.tree; close(); opts.onOpenTree?.(id); }));
+  const diff = $('[data-diff]', root);
+  if (diff) diff.onclick = () => { prefill(); notesStep(); };
+}
+
+// ---------- field notes ----------
+function prefill() {
+  const ai = s.ai, w = s.wild;
+  let sp = null;
+  s.idSource = 'steward';
+  s.confidence = null;
+  s.customName = null;
+  if (ai?.common || ai?.scientific) {
+    sp = matchSpecies(ai.scientific, ai.common);
+    s.idSource = 'ai';
+    s.confidence = num(ai.confidence, 0, 1);
+    if (!sp) {
+      sp = speciesById(ai.type === 'conifer' ? 'unknown-conifer' : ai.type === 'palm' ? 'unknown-palm' : 'unknown-broadleaf');
+      s.customName = { common: String(ai.common || ai.scientific).slice(0, 40), sci: String(ai.scientific || '').slice(0, 60) };
+    }
+  } else if (w?.sp || w?.label) {
+    sp = w.sp || speciesById(w.fallback);
+    s.idSource = 'map';
+    if (!w.sp) s.customName = { common: String(w.label).slice(0, 40), sci: String(w.sci).slice(0, 60) };
+  }
+  s.speciesId = (sp || speciesById(w?.fallback || 'unknown-broadleaf')).id;
+  s.speciesChosen = !!sp;
+  s.dbh = num(ai?.dbhCm, 2, 900) ?? w?.dbh ?? 30;
+  s.height = num(ai?.heightM, 1, 115) ?? w?.height ?? 8;
+  s.sizeTouched = !!(ai?.dbhCm || w?.dbh);
+  s.health = typeof ai?.health === 'string' ? ai.health.slice(0, 80) : '';
+}
+
+function notesStep() {
+  const sp = speciesById(s.speciesId);
+  const name = s.customName?.common || sp.c;
+  const sci = s.customName?.sci || sp.s;
+  const srcLine = s.idSource === 'ai'
+    ? `<div class="src">Identified by <b>Arborion AI</b>${s.confidence != null ? ` · ${Math.round(s.confidence * 100)}% sure` : ''}. Tap to correct it.</div>`
+    : s.idSource === 'map' ? '<div class="src">From the <b>OpenStreetMap</b> record of this tree. Tap to correct it.</div>'
+    : s.speciesChosen ? '' : '<div class="src">Not sure? Leave it: you can still register the tree.</div>';
+  const weak = s.accuracy > RULES.weakAccuracyM && !s.osmId;
+  const notTree = s.ai && s.ai.isTree === false;
+  const maxD = Math.max(300, Math.ceil(s.dbh / 50) * 50), maxH = Math.max(60, Math.ceil(s.height / 10) * 10);
+  root.innerHTML = `
+    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">✕</button>${gpsChip()}</div>
+    <div class="cap-scroll">
+      <div class="notes-head">
+        <img src="${s.stillUrl}" alt="Your photo">
+        <div><div class="eyebrow">Field notes</div><h3>Tell us about your tree</h3><p>${esc(s.place || 'Position locked')}</p></div>
+      </div>
+      ${notTree ? '<div class="note-warn">⚠ Arborion could not see a tree in this photo. <button class="btn small" data-retake>Retake</button></div>' : ''}
+      ${weak ? `<div class="note-warn">⚠ Your position is only accurate to about ${s.accuracy < 1000 ? fmtInt(s.accuracy) + ' m' : fmtInt(s.accuracy / 1000) + ' km'}. The tree may land in the wrong place on the map.</div>` : ''}
+      <div class="field">
+        <div class="lbl">Species</div>
+        <button class="pick" data-species><span><b>${esc(s.speciesChosen ? name : 'Choose the species')}</b><i>${esc(s.speciesChosen ? sci : 'or leave it as an unidentified tree')}</i></span><span class="chev">›</span></button>
+        ${srcLine}
+      </div>
+      <div class="field">
+        <div class="lbl">Trunk <em data-dbh-out></em></div>
+        <div class="chips">${HUG.map((h) => `<button class="chip" data-hug="${h.dbh}">${h.label}</button>`).join('')}</div>
+        <input type="range" min="3" max="${maxD}" step="1" value="${Math.round(s.dbh)}" data-dbh aria-label="Trunk width in centimetres">
+      </div>
+      <div class="field">
+        <div class="lbl">Height <em data-h-out></em></div>
+        <input type="range" min="1" max="${maxH}" step="0.5" value="${s.height}" data-h aria-label="Height in metres">
+      </div>
+      <div class="field">
+        <div class="lbl">Estimated carbon capture</div>
+        <div class="est"><div><b data-e-day></b><span>CO₂ a day</span></div><div><b data-e-month></b><span>a month</span></div><div><b data-e-year></b><span>a year</span></div></div>
+        <p class="fine" style="margin:10px 2px 0">Averages across the year, worked out from species, trunk and height. See “How we estimate” in your profile.</p>
+      </div>
+    </div>
+    <div class="cap-foot"><div><button class="btn primary wide" data-mint>Register this tree</button></div></div>`;
+  $('[data-x]', root).onclick = close;
+  $('[data-retake]', root)?.addEventListener('click', cameraStep);
+  $('[data-species]', root).onclick = speciesModal;
+  const dbhIn = $('[data-dbh]', root), hIn = $('[data-h]', root);
+  const paint = () => {
+    const e = estimate(s.dbh, s.height, speciesById(s.speciesId));
+    $('[data-dbh-out]', root).textContent = `about ${fmtInt(s.dbh)} cm across`;
+    $('[data-h-out]', root).textContent = `${s.height % 1 ? s.height.toFixed(1) : s.height} m · ${heightWord(s.height)}`;
+    $('[data-e-day]', root).textContent = fmtKg(e.day);
+    $('[data-e-month]', root).textContent = fmtKg(e.month);
+    $('[data-e-year]', root).textContent = fmtKg(e.year);
+    let best = null;
+    if (s.sizeTouched) for (const h of HUG) if (!best || Math.abs(h.dbh - s.dbh) < Math.abs(best.dbh - s.dbh)) best = h;
+    $$('[data-hug]', root).forEach((c) => c.classList.toggle('on', !!best && +c.dataset.hug === best.dbh));
+  };
+  $$('[data-hug]', root).forEach((c) => (c.onclick = () => { s.dbh = +c.dataset.hug; s.sizeTouched = true; dbhIn.value = s.dbh; paint(); }));
+  dbhIn.oninput = () => { s.dbh = +dbhIn.value; s.sizeTouched = true; paint(); };
+  hIn.oninput = () => { s.height = +hIn.value; paint(); };
+  paint();
+  $('[data-mint]', root).onclick = doMint;
+}
+
+function speciesModal() {
+  const modal = document.createElement('div');
+  modal.className = 'sp-modal';
+  modal.innerHTML = `
+    <div class="sp-head"><input type="search" placeholder="Search: oak, Tilia, ipê…" aria-label="Search species"><button class="btn small ghost" data-cancel>Cancel</button></div>
+    <div class="sp-list"></div>`;
+  root.appendChild(modal);
+  const list = $('.sp-list', modal), input = $('input', modal);
+  const row = (sp, label) => `<button data-id="${sp.id}"><b>${esc(label || sp.c)}</b><i>${esc(label ? TYPE_LABEL[sp.t] : sp.s)}</i></button>`;
+  const paint = () => {
+    const q = input.value.trim();
+    const known = searchSpecies(q).filter((x) => !x.id.startsWith('unknown-')).sort((a, b) => a.c.localeCompare(b.c));
+    const unsure = q ? '' : `<div class="grp">Not sure?</div>${row(speciesById('unknown-broadleaf'), 'It has flat, broad leaves')}${row(speciesById('unknown-conifer'), 'It has needles or scales')}${row(speciesById('unknown-palm'), 'It is a palm')}`;
+    list.innerHTML = `${unsure}<div class="grp">${q ? `${known.length} match${known.length === 1 ? '' : 'es'}` : `All ${known.length} species`}</div>${known.map((x) => row(x)).join('') || '<p class="fine" style="padding:10px 4px">Nothing matches. Pick the closest “Not sure?” option instead: clear the search to see them.</p>'}`;
+  };
+  paint();
+  input.oninput = paint;
+  $('[data-cancel]', modal).onclick = () => modal.remove();
+  list.onclick = (e) => {
+    const b = e.target.closest('[data-id]');
+    if (!b) return;
+    s.speciesId = b.dataset.id;
+    s.speciesChosen = true;
+    s.customName = null;
+    s.idSource = 'steward';
+    s.confidence = null;
+    modal.remove();
+    notesStep();
+  };
+}
+
+// ---------- mint ----------
+async function doMint() {
+  const btn = $('[data-mint]', root);
+  btn.disabled = true;
+  btn.textContent = 'Registering…';
+  // someone may have walked on since the scan: re-check the spot before writing
+  const clash = nearbyTrees(s.lat, s.lng, RULES.dupBlockM);
+  if (clash.length) return dupeStep(clash, true);
+  let result;
+  try {
+    result = await mint({
+      lat: s.lat, lng: s.lng, accuracy: s.osmId ? Math.min(s.accuracy, 3) : s.accuracy, place: s.place,
+      speciesId: s.speciesId, common: s.customName?.common, sci: s.customName?.sci,
+      idSource: s.idSource, confidence: s.confidence, dbh: Math.round(s.dbh * 10) / 10, height: s.height, health: s.health,
+      osmId: s.osmId, photo: s.photo, photoHash: s.photoHash, thumb: s.thumb,
+    });
+  } catch (err) {
+    console.error(err);
+    toast('Could not save the tree. Is your storage full?');
+    btn.disabled = false;
+    btn.textContent = 'Register this tree';
+    return;
+  }
+  if (s.watchId != null) { navigator.geolocation.clearWatch(s.watchId); s.watchId = null; }
+  ceremony(result);
+}
+
+function ceremony({ tree, bonus, xp, firstOfSpecies, levelUp }) {
+  const r = RARITY[tree.rarity];
+  root.innerHTML = `
+    <div class="mint" style="--rc:${r.color}">
+      <div class="halo"></div>
+      <canvas class="seed"></canvas>
+      <div class="growing-text">Growing ${esc(tree.token)}…</div>
+      <div class="eyebrow">A new tree joins your grove</div>
+      ${cardHTML(tree)}
+      <div class="rewards">
+        <span class="reward">+${bonus} Leaves discovery bonus</span>
+        <span class="reward g">+${xp} XP</span>
+        ${firstOfSpecies ? '<span class="reward g">New species for your grove</span>' : ''}
+        ${levelUp ? `<span class="reward">You are now a ${esc(levelUp.name)}</span>` : ''}
+      </div>
+      <div class="actions">
+        <button class="btn primary wide" data-map>See it on the world map</button>
+        <button class="btn wide" data-again>Capture another tree</button>
+      </div>
+    </div>`;
+  const el = $('.mint', root);
+  bindCard(el, tree);
+  s.stopGrow = growTree($('.seed', el), hashSeed(tree.token), { duration: 1500, depth: 8, sway: false, colors: { leaf: r.color } });
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(() => {
+    if (!el.isConnected) return;
+    el.classList.add('revealed');
+    chime(levelUp ? 'level' : 'mint');
+    buzz([30, 60, 90]);
+    const b = $('.tcard', el).getBoundingClientRect();
+    burst(b.left + b.width / 2, b.top + b.height / 2, { count: 40 + tree.rarity * 24, colors: [r.color, '#ffe9a3', '#ffffff'], speed: 300 + tree.rarity * 60 });
+  }, reduce ? 50 : 1650);
+  opts.onMinted?.(tree);
+  $('[data-map]', el).onclick = () => { close(); opts.onShowOnMap?.(tree); };
+  $('[data-again]', el).onclick = () => { if (s.stopGrow) s.stopGrow(); s.fix = null; startGeo(); cameraStep(); };
+}

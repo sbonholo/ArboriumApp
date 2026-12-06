@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#05100c">
+<meta name="description" content="Arborion: capture real trees, become their steward, and gather Leaves as they pull carbon from the air.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Arborion</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-view="map">
+
+<div id="map" aria-label="World map of trees"></div>
+<div id="stars" aria-hidden="true"></div>
+
+<header id="hud">
+  <button class="pill" id="hud-me" aria-label="Your profile">
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-7m0 0c-4.2 0-7-2.6-7-6.2C5 5 8 2 12 2s7 3 7 6.8c0 3.6-2.8 6.2-7 6.2Zm0 0V9m0 3 3-2.5M12 10.5 9.5 8.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span id="hud-level">Seedling</span>
+  </button>
+  <button class="pill gold" id="hud-wallet" aria-label="Your Leaves">
+    <svg class="leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4C10 4 4 9 4 16c0 1.5.300 2.8.800 4C6 14 10 10 16 8c-4 3-7 7-8.5 12.5C8.6 20.8 9.8 21 11 21c7 0 9-7 9-17Z" fill="currentColor"/></svg>
+    <span id="hud-balance">0</span>
+    <i id="hud-ripe" hidden></i>
+  </button>
+</header>
+
+<div id="map-ui">
+  <div id="map-hint" hidden></div>
+  <button class="fab" id="locate" aria-label="Go to my location">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+  </button>
+</div>
+
+<main id="views">
+  <section class="view" id="view-grove" aria-label="Your grove"></section>
+  <section class="view" id="view-market" aria-label="Canopy Exchange"></section>
+  <section class="view" id="view-wallet" aria-label="Wallet"></section>
+  <section class="view" id="view-me" aria-label="Profile"></section>
+</main>
+
+<nav id="nav" aria-label="Main">
+  <button data-go="map" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>World</span></button>
+  <button data-go="grove"><svg viewBox="0 0 24 24"><path d="M8 21v-4m0 0c-2.8 0-4.5-1.8-4.5-4.2C3.5 10 5.4 8 8 8s4.5 2 4.5 4.8C12.5 15.2 10.8 17 8 17Zm8.5 4v-6m0 0c-2.5 0-4-1.7-4-4 0-2.8 1.8-6 4-8 2.2 2 4 5.2 4 8 0 2.3-1.5 4-4 4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Grove</span></button>
+  <button id="capture-btn" aria-label="Capture a tree">
+    <span class="ring"></span>
+    <svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M12 17.5v-4m0 0c-2.3 0-3.8-1.4-3.8-3.4C8.2 8 9.8 6.5 12 6.5s3.8 1.5 3.8 3.6c0 2-1.5 3.4-3.8 3.4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <button data-go="market"><svg viewBox="0 0 24 24"><path d="M4 8h13m0 0-3.5-3.5M17 8l-3.5 3.5M20 16H7m0 0 3.5-3.5M7 16l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Exchange</span></button>
+  <button data-go="wallet"><svg viewBox="0 0 24 24"><path d="M20 4C10 4 4 9 4 16c0 1.5.300 2.8.800 4C6 14 10 10 16 8c-4 3-7 7-8.5 12.5C8.6 20.8 9.8 21 11 21c7 0 9-7 9-17Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>Leaves</span></button>
+</nav>
+
+<div id="sheet" hidden></div>
+<div id="capture" hidden></div>
+
+<div id="splash">
+  <canvas id="splash-tree"></canvas>
+  <div class="splash-copy">
+    <h1>Arborion</h1>
+    <p class="tag">Every tree is a treasure. Go and find yours.</p>
+    <form id="onboard" hidden>
+      <label for="steward-name">What should the forest call you?</label>
+      <input id="steward-name" maxlength="24" autocomplete="nickname" placeholder="Your steward name" required>
+      <button class="btn primary" type="submit">Enter the forest</button>
+      <p class="fine">Leaves are play credits based on estimates. They are not certified carbon credits and have no money value.</p>
+    </form>
+  </div>
+</div>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="toasts" aria-live="polite"></div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="js/config.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

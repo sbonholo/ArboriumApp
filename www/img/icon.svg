@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#14553c"/><stop offset=".6" stop-color="#082219"/><stop offset="1" stop-color="#030b08"/></radialGradient>
+    <radialGradient id="l" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#d8ffe8"/><stop offset=".45" stop-color="#7dffb9"/><stop offset="1" stop-color="#7dffb9" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#g)"/>
+  <g fill="none" stroke="#3d6a55" stroke-linecap="round">
+    <path d="M256 440V300" stroke-width="22"/>
+    <path d="M256 330c-30-34-66-44-96-72M256 318c34-30 62-40 98-78M256 300c-6-40-26-66-30-108M256 300c14-36 30-62 40-104" stroke-width="13"/>
+    <path d="M160 258c-22-10-34-30-50-44M160 258c-4-26 2-44-4-66M354 240c20-12 34-30 52-40M354 240c2-24-4-44 6-64M226 192c-16-18-20-40-36-56M296 196c14-20 16-42 34-58" stroke-width="8"/>
+  </g>
+  <g fill="url(#l)">
+    <circle cx="110" cy="214" r="34"/><circle cx="156" cy="192" r="40"/><circle cx="190" cy="136" r="38"/><circle cx="226" cy="192" r="30"/>
+    <circle cx="256" cy="120" r="46"/><circle cx="296" cy="196" r="30"/><circle cx="330" cy="138" r="40"/><circle cx="360" cy="176" r="38"/>
+    <circle cx="406" cy="200" r="34"/><circle cx="256" cy="250" r="26"/><circle cx="200" cy="246" r="24"/><circle cx="312" cy="250" r="24"/>
+  </g>
+  <circle cx="330" cy="138" r="16" fill="#ffe9a3"/>
+</svg>
