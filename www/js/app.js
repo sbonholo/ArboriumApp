@@ -13,6 +13,8 @@ import { $, $$, esc, fmtLeaves, fmtTick, fmtKg, fmtInt, ago, toast } from './ui.
 let stopEmptyTree = null;
 let me = null; // last known position
 const EXCHANGE = window.ARBORIUM?.exchange !== false;
+const IN_APP = window.ARBORIUM?.app === true;
+const PRIVACY_URL = window.ARBORIUM?.privacyUrl || 'privacy.html';
 
 // ---------- navigation ----------
 function show(view) {
@@ -238,10 +240,10 @@ function renderMe() {
     </div>
     <div class="panel">
       <div class="setting"><span>Sounds</span><button class="switch" role="switch" aria-checked="${p.sound !== false}" data-sound aria-label="Sounds"></button></div>
-      <div class="setting"><span>Save a copy of my data</span><button class="btn small" data-export>Export</button></div>
+      ${IN_APP ? '' : '<div class="setting"><span>Save a copy of my data</span><button class="btn small" data-export>Export</button></div>'}
       <div class="setting"><span>Data lives on <b>this device</b></span><span class="fine">shared registry: not yet on</span></div>
     </div>
-    <p class="fine">Map data © OpenStreetMap contributors, tiles by OpenFreeMap. Place names by Nominatim. Arborium sends a tree's position to these services to draw the map and name the street.</p>`;
+    <p class="fine">Map data © OpenStreetMap contributors, tiles by OpenFreeMap. Place names by Nominatim. Arborium sends a tree's position to these services to draw the map and name the street. <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Privacy policy</a></p>`;
   $('[data-sound]', el).onclick = async (e) => {
     const on = e.currentTarget.getAttribute('aria-checked') !== 'true';
     e.currentTarget.setAttribute('aria-checked', on);
@@ -249,7 +251,7 @@ function renderMe() {
     await game.updateProfile({ sound: on });
     if (on) chime('gather');
   };
-  $('[data-export]', el).onclick = async () => {
+  if (!IN_APP) $('[data-export]', el).onclick = async () => {
     const blob = new Blob([JSON.stringify(await store.exportAll(), null, 2)], { type: 'application/json' });
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'arborium-grove.json' });
     a.click();
