@@ -12,6 +12,7 @@ import { $, $$, esc, fmtLeaves, fmtTick, fmtKg, fmtInt, ago, toast } from './ui.
 
 let stopEmptyTree = null;
 let me = null; // last known position
+const EXCHANGE = window.ARBORIUM?.exchange !== false;
 
 // ---------- navigation ----------
 function show(view) {
@@ -121,9 +122,9 @@ function openTree(id) {
         <div><small>Leaves on this tree</small><span class="tick" data-live-tree="${esc(t.id)}">${fmtTick(ripe(t))}</span></div>
         <button class="btn gold" data-gather>Gather</button>
       </div>
-      <div class="actions two">
+      <div class="actions${EXCHANGE ? ' two' : ''}">
         <button class="btn" data-map>Show on map</button>
-        <button class="btn" data-sell>Trade</button>
+        ${EXCHANGE ? '<button class="btn" data-sell>Trade</button>' : ''}
       </div>
       <div class="actions" style="margin-top:10px"><button class="btn danger small ghost" data-release>Release this tree</button></div>
     </div>`;
@@ -134,7 +135,7 @@ function openTree(id) {
   sheet.onclick = (e) => { if (e.target === sheet) close(); };
   $('[data-gather]', sheet).onclick = async (e) => { await gather([t.id], e.currentTarget); if (document.body.dataset.view === 'grove') renderGrove(); };
   $('[data-map]', sheet).onclick = () => { close(); show('map'); flyTo(t.lat, t.lng, 18); };
-  $('[data-sell]', sheet).onclick = () => { close(); show('market'); };
+  if (EXCHANGE) $('[data-sell]', sheet).onclick = () => { close(); show('market'); };
   $('[data-release]', sheet).onclick = async () => {
     if (!confirm(`Release ${t.common} (${t.token})? Its Leaves are gathered first, then the tree leaves your grove and can be registered again by anyone.`)) return;
     await game.releaseTree(t.id);
@@ -301,6 +302,11 @@ async function boot() {
   const stopSplashTree = growTree($('#splash-tree'), (Date.now() / 864e5) | 0, { duration: 2800 });
   const shown = Date.now();
 
+  if (!EXCHANGE) {
+    const b = $('#nav [data-go="market"]');
+    b.dataset.go = 'me';
+    b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>You</span>';
+  }
   $$('#nav [data-go]').forEach((b) => (b.onclick = () => show(b.dataset.go)));
   $('#capture-btn').onclick = startCapture;
   $('#hud-me').onclick = () => show('me');
@@ -356,5 +362,17 @@ async function boot() {
     enter({ fresh: true });
   };
 }
+
+// Android Back button (app build): close the top layer, then go back to the map.
+// Returns false when there is nothing to close, so the app can go to the background.
+window.arboriumBack = () => {
+  const cap = $('#capture');
+  if (cap && !cap.hidden) { $('[data-x]', cap)?.click(); return true; }
+  const sheet = $('#sheet');
+  if (sheet && !sheet.hidden) { $('.sheet-close', sheet)?.click(); return true; }
+  if (!$('#splash')?.classList.contains('gone')) return false;
+  if (document.body.dataset.view !== 'map') { show('map'); return true; }
+  return false;
+};
 
 boot();
