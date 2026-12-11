@@ -155,7 +155,7 @@ function renderMarket() {
     <p class="sub">Whoever holds a tree's card gathers its Leaves. Cards and Leaves can change hands here.</p>
     <div class="panel">
       <span class="tag-soon">Opens with the shared registry</span>
-      <p style="color:var(--dim);margin:12px 0 0">Arborion is running on this device only, so there is nobody to trade with yet. Your trees and Leaves are kept and will move into the shared world registry when it is switched on.</p>
+      <p style="color:var(--dim);margin:12px 0 0">Arborium is running on this device only, so there is nobody to trade with yet. Your trees and Leaves are kept and will move into the shared world registry when it is switched on.</p>
     </div>
     <div class="panel">
       <div class="eyebrow">How trading will work</div>
@@ -240,7 +240,7 @@ function renderMe() {
       <div class="setting"><span>Save a copy of my data</span><button class="btn small" data-export>Export</button></div>
       <div class="setting"><span>Data lives on <b>this device</b></span><span class="fine">shared registry: not yet on</span></div>
     </div>
-    <p class="fine">Map data © OpenStreetMap contributors, tiles by OpenFreeMap. Place names by Nominatim. Arborion sends a tree's position to these services to draw the map and name the street.</p>`;
+    <p class="fine">Map data © OpenStreetMap contributors, tiles by OpenFreeMap. Place names by Nominatim. Arborium sends a tree's position to these services to draw the map and name the street.</p>`;
   $('[data-sound]', el).onclick = async (e) => {
     const on = e.currentTarget.getAttribute('aria-checked') !== 'true';
     e.currentTarget.setAttribute('aria-checked', on);
@@ -250,7 +250,7 @@ function renderMe() {
   };
   $('[data-export]', el).onclick = async () => {
     const blob = new Blob([JSON.stringify(await store.exportAll(), null, 2)], { type: 'application/json' });
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'arborion-grove.json' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'arborium-grove.json' });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -281,7 +281,7 @@ function locate({ silent = false } = {}) {
     },
     (err) => {
       fab.classList.remove('busy');
-      if (!silent) toast(err.code === 1 ? 'Location is switched off for Arborion' : 'Could not find your position yet');
+      if (!silent) toast(err.code === 1 ? 'Location is switched off for Arborium' : 'Could not find your position yet');
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
   );
@@ -309,7 +309,7 @@ async function boot() {
 
   try { await game.init(); } catch (err) {
     console.error(err);
-    $('.tag', splash).textContent = 'Arborion needs browser storage to keep your grove. Private browsing may be blocking it.';
+    $('.tag', splash).textContent = 'Arborium needs browser storage to keep your grove. Private browsing may be blocking it.';
     return;
   }
 

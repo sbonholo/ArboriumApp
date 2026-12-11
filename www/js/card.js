@@ -14,7 +14,7 @@ export async function photoUrl(tree) {
   return url;
 }
 
-const SOURCE = { ai: 'Arborion AI', map: 'OpenStreetMap record', steward: 'Steward field notes' };
+const SOURCE = { ai: 'Arborium AI', map: 'OpenStreetMap record', steward: 'Steward field notes' };
 
 export function cardHTML(t) {
   const r = RARITY[t.rarity];

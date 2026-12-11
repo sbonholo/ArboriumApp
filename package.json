@@ -1,7 +1,7 @@
 {
-  "name": "arborion",
+  "name": "arborium",
   "version": "0.1.0",
-  "description": "Arborion: capture real trees, steward them, earn Leaves",
+  "description": "Arborium: capture real trees, steward them, earn Leaves",
   "private": true,
   "scripts": {
     "serve": "python3 -m http.server 8777 -d www",

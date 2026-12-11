@@ -30,7 +30,7 @@ const zoomW = (...stops) => ['interpolate', ['exponential', 1.6], ['zoom'], ...s
 
 const STYLE = {
   version: 8,
-  name: 'Arborion Night Forest',
+  name: 'Arborium Night Forest',
   glyphs: GLYPHS,
   projection: { type: 'globe' },
   sky: {

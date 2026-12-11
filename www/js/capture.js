@@ -124,7 +124,7 @@ async function cameraStep() {
     video.remove();
     $('.frame', root).remove();
     $('.cam-hint', root).remove();
-    $('.cam', root).insertAdjacentHTML('afterbegin', `<div class="cam-msg"><h3>The camera is not available</h3><p>Allow camera access for Arborion in your browser settings, or choose a photo you have just taken of the tree.</p></div>`);
+    $('.cam', root).insertAdjacentHTML('afterbegin', `<div class="cam-msg"><h3>The camera is not available</h3><p>Allow camera access for Arborium in your browser settings, or choose a photo you have just taken of the tree.</p></div>`);
     shutter.remove();
   }
 }
@@ -153,7 +153,7 @@ async function takeFrom(src) {
 
 // ---------- scan ----------
 async function identify(image, lat, lng) {
-  const url = window.ARBORION?.identifyUrl;
+  const url = window.ARBORIUM?.identifyUrl;
   if (!url) return null;
   try {
     const ctl = new AbortController();
@@ -233,7 +233,7 @@ async function scanStep() {
   else l3.ok('No tree is registered on this spot');
 
   s.ai = null;
-  if (window.ARBORION?.identifyUrl) {
+  if (window.ARBORIUM?.identifyUrl) {
     const l4 = log('Reading bark, leaves and crown…');
     s.ai = await identify(s.aiImage, s.lat, s.lng);
     if (!alive()) return;
@@ -255,7 +255,7 @@ function noLocation() {
     <div class="cap-top"><button class="cap-x" data-x aria-label="Close">✕</button>${gpsChip()}</div>
     <div class="cam"><img class="still" src="${s.stillUrl}" alt=""><div class="scan-veil"></div>
       <div class="cam-msg"><h3>We couldn't find where you are</h3>
-      <p>${denied ? 'Location access is switched off for Arborion. Turn it on in your browser or phone settings: every tree needs a position so it can only be registered once.' : 'Your phone has no position yet. Step out from under cover, wait a moment and try again.'}</p>
+      <p>${denied ? 'Location access is switched off for Arborium. Turn it on in your browser or phone settings: every tree needs a position so it can only be registered once.' : 'Your phone has no position yet. Step out from under cover, wait a moment and try again.'}</p>
       <button class="btn primary" data-retry>Try again</button></div>
     </div>`;
   $('[data-x]', root).onclick = close;
@@ -329,7 +329,7 @@ function notesStep() {
   const name = s.customName?.common || sp.c;
   const sci = s.customName?.sci || sp.s;
   const srcLine = s.idSource === 'ai'
-    ? `<div class="src">Identified by <b>Arborion AI</b>${s.confidence != null ? ` · ${Math.round(s.confidence * 100)}% sure` : ''}. Tap to correct it.</div>`
+    ? `<div class="src">Identified by <b>Arborium AI</b>${s.confidence != null ? ` · ${Math.round(s.confidence * 100)}% sure` : ''}. Tap to correct it.</div>`
     : s.idSource === 'map' ? '<div class="src">From the <b>OpenStreetMap</b> record of this tree. Tap to correct it.</div>'
     : s.speciesChosen ? '' : '<div class="src">Not sure? Leave it: you can still register the tree.</div>';
   const weak = s.accuracy > RULES.weakAccuracyM && !s.osmId;
@@ -342,7 +342,7 @@ function notesStep() {
         <img src="${s.stillUrl}" alt="Your photo">
         <div><div class="eyebrow">Field notes</div><h3>Tell us about your tree</h3><p>${esc(s.place || 'Position locked')}</p></div>
       </div>
-      ${notTree ? '<div class="note-warn">⚠ Arborion could not see a tree in this photo. <button class="btn small" data-retake>Retake</button></div>' : ''}
+      ${notTree ? '<div class="note-warn">⚠ Arborium could not see a tree in this photo. <button class="btn small" data-retake>Retake</button></div>' : ''}
       ${weak ? `<div class="note-warn">⚠ Your position is only accurate to about ${s.accuracy < 1000 ? fmtInt(s.accuracy) + ' m' : fmtInt(s.accuracy / 1000) + ' km'}. The tree may land in the wrong place on the map.</div>` : ''}
       <div class="field">
         <div class="lbl">Species</div>

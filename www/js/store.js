@@ -1,7 +1,7 @@
 // Device storage (IndexedDB). This is the only module that knows where data lives:
 // a cloud registry can replace it by implementing the same functions.
 
-const DB_NAME = 'arborion';
+const DB_NAME = 'arborium';
 const DB_VERSION = 1;
 let dbp;
 

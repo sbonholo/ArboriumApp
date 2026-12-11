@@ -18,7 +18,7 @@ export const LEVELS = [
   { xp: 420, name: 'Canopy Ranger' },
   { xp: 800, name: 'Forest Guardian' },
   { xp: 1500, name: 'Elder Steward' },
-  { xp: 3000, name: 'Arborion' },
+  { xp: 3000, name: 'Arborium' },
 ];
 
 export const state = { profile: null, trees: [], ready: false };
