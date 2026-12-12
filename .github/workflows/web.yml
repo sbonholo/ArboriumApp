@@ -1,8 +1,11 @@
-name: Publish Arborium web app
+# The Arborium App ships on the App Store and Google Play only; the web app is retired.
+# This publishes just the store listing pages (landing, support, privacy) that the
+# App Store and Google Play listings link to at https://sbonholo.github.io/ArboriumApp/.
+name: Publish Arborium store pages
 on:
   push:
     branches: [main]
-    paths: ["www/**", ".github/workflows/web.yml"]
+    paths: ["pages/**", "www/privacy.html", "www/support.html", ".github/workflows/web.yml"]
   workflow_dispatch:
 permissions: { contents: read, actions: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: true }
@@ -12,8 +15,12 @@ jobs:
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v5
+      - name: Assemble store pages
+        run: |
+          mkdir _site
+          cp pages/index.html www/privacy.html www/support.html _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
-        with: { path: www }
+        with: { path: _site }
       - id: d
         uses: actions/deploy-pages@v4
