@@ -18,7 +18,7 @@ jobs:
       - name: Assemble store pages
         run: |
           mkdir _site
-          cp pages/index.html www/privacy.html www/support.html _site/
+          cp pages/* www/privacy.html www/support.html _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
