@@ -1,7 +1,7 @@
 // The Tree Card: the collectible face of a registered tree.
 import { RARITY } from './carbon.js';
 import { store } from './store.js';
-import { ripe } from './game.js';
+import { ripe, cloudOn } from './game.js';
 import { buildTree, drawTree, hashSeed, sigilSVG } from './fx.js';
 import { esc, fmtKg, fmtCoords, fmtDate, fmtLeaves, fmtInt } from './ui.js';
 
@@ -51,7 +51,7 @@ export function cardHTML(t) {
             <dt>Registered</dt><dd>${fmtDate(t.mintedAt)}</dd>
             <dt>Steward</dt><dd>${esc(t.ownerName)}</dd>
             ${t.photoHash ? `<dt>Photo fingerprint</dt><dd>${esc(t.photoHash.slice(0, 10))}…${esc(t.photoHash.slice(-6))}</dd>` : ''}
-            <dt>Registry</dt><dd>${t.conflict ? 'Not registered: another tree holds this spot' : t.cloud === false ? 'Waiting to sync' : 'Shared world registry'}</dd>
+            ${cloudOn() || t.cloud ? `<dt>Registry</dt><dd>${t.conflict ? 'Not registered: another tree holds this spot' : t.cloud ? 'Shared world registry' : 'Waiting to sync'}</dd>` : ''}
           </dl>
         </div>
       </div>
@@ -113,7 +113,7 @@ export function miniHTML(t, i = 0) {
   <button class="mini" data-tree="${esc(t.id)}" style="--rc:${r.color};animation-delay:${Math.min(i, 10) * 45}ms">
     <img src="${esc(t.thumb || NO_PHOTO)}" alt="" loading="lazy">
     <span class="m-rar">${r.name}</span>
-    ${t.price ? `<span class="m-flag">For trade · ${fmtLeaves(t.price)}</span>` : t.conflict ? '<span class="m-flag bad">Not registered</span>' : t.cloud === false ? '<span class="m-flag">Syncing…</span>' : ''}
+    ${t.price ? `<span class="m-flag">For trade · ${fmtLeaves(t.price)}</span>` : t.conflict ? '<span class="m-flag bad">Not registered</span>' : t.cloud === false && cloudOn() ? '<span class="m-flag">Syncing…</span>' : ''}
     <span class="m-ripe" data-ripe="${esc(t.id)}"${rp < 0.001 ? ' hidden' : ''}>+${fmtLeaves(rp)}</span>
     <span class="m-info"><span class="m-name">${esc(t.common)}</span><br><span class="m-co2">${fmtKg(t.co2Year)} CO₂ a year</span></span>
   </button>`;
