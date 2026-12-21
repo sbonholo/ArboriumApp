@@ -72,17 +72,17 @@ export function estimate(dbh, h, sp) {
 // What the tree is doing right now, for flavour text. Credits accrue evenly across
 // the year so that trees are comparable in both hemispheres.
 export function seasonNote(lat, sp, date = new Date()) {
-  if (Math.abs(lat) < 23.5) return { icon: '☀', text: 'Growing all year round in the tropics' };
+  if (Math.abs(lat) < 23.5) return { icon: 'sun', text: 'Growing all year round in the tropics' };
   const doy = (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 0)) / 864e5;
   let s = Math.cos((2 * Math.PI * (doy - 172)) / 365);
   if (lat < 0) s = -s;
   if (sp.t === 'bd') {
-    if (s > 0.35) return { icon: '☀', text: 'In full leaf: this is its peak capture season' };
-    if (s > -0.35) return { icon: '🍂', text: 'Between seasons: capture is slowing or waking up' };
-    return { icon: '❄', text: 'Resting for winter: most of its yearly capture happens in the warm months' };
+    if (s > 0.35) return { icon: 'sun', text: 'In full leaf: this is its peak capture season' };
+    if (s > -0.35) return { icon: 'fall', text: 'Between seasons: capture is slowing or waking up' };
+    return { icon: 'snow', text: 'Resting for winter: most of its yearly capture happens in the warm months' };
   }
-  if (s > 0) return { icon: '☀', text: 'Evergreen, in its strongest growing months' };
-  return { icon: '❄', text: 'Evergreen: still capturing, slower in the cold months' };
+  if (s > 0) return { icon: 'sun', text: 'Evergreen, in its strongest growing months' };
+  return { icon: 'snow', text: 'Evergreen: still capturing, slower in the cold months' };
 }
 
 // Everyday comparisons (factual equivalences, not offset claims).

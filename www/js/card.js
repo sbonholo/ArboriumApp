@@ -114,7 +114,7 @@ export function miniHTML(t, i = 0) {
     <img src="${esc(t.thumb || NO_PHOTO)}" alt="" loading="lazy">
     <span class="m-rar">${r.name}</span>
     ${t.price ? `<span class="m-flag">For trade · ${fmtLeaves(t.price)}</span>` : t.conflict ? '<span class="m-flag bad">Not registered</span>' : t.cloud === false && cloudOn() ? '<span class="m-flag">Syncing…</span>' : ''}
-    <span class="m-ripe" data-ripe="${esc(t.id)}"${rp < 0.001 ? ' hidden' : ''}>+${fmtLeaves(rp)}</span>
+    <span class="m-ripe" data-ripe="${esc(t.id)}"${rp < 1 ? ' hidden' : ''}>+${fmtLeaves(rp)}</span>
     <span class="m-info"><span class="m-name">${esc(t.common)}</span><br><span class="m-co2">${fmtKg(t.co2Year)} CO₂ a year</span></span>
   </button>`;
 }

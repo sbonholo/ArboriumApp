@@ -5,7 +5,8 @@ import { state, RULES, nearbyTrees, treesAround, mint, sha256Hex, MintRefused } 
 import { wildNear, placeName } from './map.js';
 import { cardHTML, bindCard } from './card.js';
 import { growTree, hashSeed, burst, chime, buzz } from './fx.js';
-import { $, $$, esc, fmtKg, fmtInt, sleep, toast } from './ui.js';
+import { $, $$, esc, fmtKg, fmtInt, fmtRate, sleep, toast } from './ui.js';
+import { icon } from './icons.js';
 
 let root, s, opts;
 
@@ -88,7 +89,7 @@ function stopCamera() {
 
 async function cameraStep() {
   root.innerHTML = `
-    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">✕</button>${gpsChip()}</div>
+    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
     <div class="cam">
       <video playsinline muted autoplay></video>
       <div class="frame"><i></i><i></i><i></i><i></i></div>
@@ -188,7 +189,7 @@ function readWild(w) {
 
 async function scanStep() {
   root.innerHTML = `
-    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">✕</button>${gpsChip()}</div>
+    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
     <div class="cam">
       <img class="still" src="${s.stillUrl}" alt="">
       <div class="scan-veil"></div><div class="scan-line"></div>
@@ -253,7 +254,7 @@ async function scanStep() {
 function noLocation() {
   const denied = s.geoErr?.code === 1;
   root.innerHTML = `
-    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">✕</button>${gpsChip()}</div>
+    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
     <div class="cam"><img class="still" src="${s.stillUrl}" alt=""><div class="scan-veil"></div>
       <div class="cam-msg"><h3>We couldn't find where you are</h3>
       <p>${denied ? 'Location access is switched off for Arborium. Turn it on in your browser or phone settings: every tree needs a position so it can only be registered once.' : 'Your phone has no position yet. Step out from under cover, wait a moment and try again.'}</p>
@@ -271,7 +272,7 @@ function noLocation() {
 // ---------- duplicates ----------
 function dupeStep(list, blocked) {
   root.innerHTML = `
-    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">✕</button>${gpsChip()}</div>
+    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
     <div class="cap-scroll">
       <div class="eyebrow">${blocked ? 'Already registered' : 'One moment'}</div>
       <h2>${blocked ? 'This tree already has a steward' : 'Is it one of these?'}</h2>
@@ -341,14 +342,14 @@ function notesStep() {
   const notTree = s.ai && s.ai.isTree === false;
   const maxD = Math.max(300, Math.ceil(s.dbh / 50) * 50), maxH = Math.max(60, Math.ceil(s.height / 10) * 10);
   root.innerHTML = `
-    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">✕</button>${gpsChip()}</div>
+    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
     <div class="cap-scroll">
       <div class="notes-head">
         <img src="${s.stillUrl}" alt="Your photo">
         <div><div class="eyebrow">Field notes</div><h3>Tell us about your tree</h3><p>${esc(s.place || 'Position locked')}</p></div>
       </div>
-      ${notTree ? '<div class="note-warn">⚠ Arborium could not see a tree in this photo. <button class="btn small" data-retake>Retake</button></div>' : ''}
-      ${weak ? `<div class="note-warn">⚠ Your position is only accurate to about ${s.accuracy < 1000 ? fmtInt(s.accuracy) + ' m' : fmtInt(s.accuracy / 1000) + ' km'}. The tree may land in the wrong place on the map.</div>` : ''}
+      ${notTree ? `<div class="note-warn">${icon('warn')} Arborium could not see a tree in this photo. <button class="btn small" data-retake>Retake</button></div>` : ''}
+      ${weak ? `<div class="note-warn">${icon('warn')} Your position is only accurate to about ${s.accuracy < 1000 ? fmtInt(s.accuracy) + ' m' : fmtInt(s.accuracy / 1000) + ' km'}. The tree may land in the wrong place on the map.</div>` : ''}
       <div class="field">
         <div class="lbl">Species</div>
         <button class="pick" data-species><span><b>${esc(s.speciesChosen ? name : 'Choose the species')}</b><i>${esc(s.speciesChosen ? sci : 'or leave it as an unidentified tree')}</i></span><span class="chev">›</span></button>
@@ -474,15 +475,16 @@ function ceremony({ tree, bonus, xp, firstOfSpecies, levelUp }) {
       <div class="growing-text">Growing ${esc(tree.token)}…</div>
       <div class="eyebrow">A new tree joins your grove</div>
       ${cardHTML(tree)}
-      <div class="rewards">
-        <span class="reward">+${bonus} Leaves discovery bonus</span>
-        <span class="reward g">+${xp} XP</span>
-        ${firstOfSpecies ? '<span class="reward g">New species for your grove</span>' : ''}
-        ${levelUp ? `<span class="reward">You are now a ${esc(levelUp.name)}</span>` : ''}
+      ${levelUp ? `<div class="levelup">${icon('up')}<span>You are now a <b>${esc(levelUp.name)}</b></span></div>` : ''}
+      <div class="reward-row">
+        <span class="rw gold">${icon('leaf')}+${bonus} Leaves</span>
+        <span class="rw">${icon('spark')}+${xp} XP</span>
+        ${firstOfSpecies ? `<span class="rw">${icon('tree')}New species</span>` : ''}
       </div>
+      <p class="next-step">New Leaves grow on it ${fmtRate(tree.co2Year / 365.25)}. Come back to gather them.</p>
       <div class="actions">
-        <button class="btn primary wide" data-map>See it on the world map</button>
-        <button class="btn wide" data-again>Capture another tree</button>
+        <button class="btn primary wide" data-map>See it on the map</button>
+        <button class="linkish" data-again>Capture another tree</button>
       </div>
     </div>`;
   const el = $('.mint', root);

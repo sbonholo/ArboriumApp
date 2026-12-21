@@ -6,15 +6,28 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 
 const nf = (min, max) => new Intl.NumberFormat(undefined, { minimumFractionDigits: min, maximumFractionDigits: max });
-const N0 = nf(0, 0), N1 = nf(1, 1), N2 = nf(2, 2), N3 = nf(3, 3), N6 = nf(6, 6);
+const N0 = nf(0, 0), N1 = nf(1, 1);
 
+// Leaves always read as whole numbers; part-Leaves show as a ring (icons.js meterHTML).
 export function fmtLeaves(x) {
-  if (x >= 1000) return N0.format(x);
-  if (x >= 10) return N1.format(x);
-  if (x >= 1) return N2.format(x);
-  return x === 0 ? '0' : N3.format(x);
+  x = Number(x) || 0;
+  if (x <= 0) return '0';
+  return x < 1 ? 'under 1' : N0.format(Math.floor(x + 1e-9));
 }
-export const fmtTick = (x) => N6.format(x);
+// A gathered or traded amount: whole from 10 up, one decimal below, never trailing zeros.
+export function fmtAmount(x) {
+  x = Math.abs(Number(x) || 0);
+  if (x >= 10) return N0.format(Math.round(x));
+  if (x < 0.05) return x > 0 ? 'under 0.1' : '0';
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(x);
+}
+// Earning pace in plain words: "about 3 a day" or "about 1 every 4 days".
+export function fmtRate(perDay) {
+  if (perDay <= 0) return 'not growing yet';
+  if (perDay >= 1) return `about ${N0.format(perDay)} a day`;
+  const days = Math.round(1 / perDay);
+  return days <= 1 ? 'about 1 a day' : `about 1 every ${N0.format(days)} days`;
+}
 
 // CO₂ mass with a sensible unit.
 export function fmtKg(kg) {

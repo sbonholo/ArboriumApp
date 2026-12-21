@@ -8,7 +8,8 @@ import { initMap, setTrees, setMe, flyTo, resizeMap, refreshWorld, forgetWorldTr
 import { openCapture } from './capture.js';
 import { cardHTML, bindCard, miniHTML } from './card.js';
 import { growTree, flyTo as sparkTo, burst, chime, buzz, setSound } from './fx.js';
-import { $, $$, esc, fmtLeaves, fmtTick, fmtKg, fmtInt, ago, toast } from './ui.js';
+import { $, $$, esc, fmtLeaves, fmtAmount, fmtRate, fmtKg, fmtInt, ago, toast } from './ui.js';
+import { icon, meterHTML, setMeter } from './icons.js';
 import { enabled as registryOn } from './cloud.js';
 
 let stopEmptyTree = null;
@@ -34,7 +35,10 @@ function show(view) {
 function paintHud() {
   if (!state.profile) return;
   $('#hud-balance').textContent = fmtLeaves(state.profile.balance);
-  $('#hud-level').textContent = level().name;
+  const lv = level();
+  $('#hud-level').textContent = lv.name;
+  $('#hud-initial').textContent = ([...(state.profile.name || '').trim()][0] || 'A').toUpperCase();
+  $('#hud-ring').setAttribute('stroke-dasharray', `${(lv.next ? lv.progress * 100 : 100).toFixed(1)} 100`);
   $('#hud-ripe').hidden = ripeAll() < 0.01;
 }
 
@@ -43,18 +47,18 @@ function tick() {
   if (!state.profile || document.hidden) return;
   const now = Date.now();
   $('#hud-ripe').hidden = ripeAll(now) < 0.01;
-  for (const el of $$('[data-live="ripe-all"]')) el.textContent = fmtTick(ripeAll(now));
+  for (const el of $$('[data-live="ripe-all"]')) setMeter(el, ripeAll(now));
   for (const el of $$('[data-live="captured"]')) el.textContent = fmtKg(capturedSinceMint(now));
   for (const el of $$('[data-ripe]')) {
     const t = state.trees.find((x) => x.id === el.dataset.ripe);
     if (!t) continue;
     const r = ripe(t, now);
-    el.hidden = r < 0.001;
+    el.hidden = r < 1;
     el.textContent = `+${fmtLeaves(r)}`;
   }
   for (const el of $$('[data-live-tree]')) {
     const t = state.trees.find((x) => x.id === el.dataset.liveTree);
-    if (t) el.textContent = fmtTick(ripe(t, now));
+    if (t) setMeter(el, ripe(t, now));
   }
 }
 
@@ -75,7 +79,7 @@ async function gather(ids, fromEl) {
     void pill.offsetWidth;
     pill.classList.add('bump');
   }, 700);
-  toast(`+${fmtLeaves(total)} Leaves gathered`, 'gold');
+  toast(`+${fmtAmount(total)} ${total > 0.95 && total < 1.05 ? 'Leaf' : 'Leaves'} gathered`, 'gold');
 }
 
 // ---------- grove ----------
@@ -100,7 +104,7 @@ function renderGrove() {
     <h2>${st.trees} ${st.trees === 1 ? 'tree' : 'trees'} in your care</h2>
     <p class="sub">${st.species} ${st.species === 1 ? 'species' : 'species'} · capturing about ${fmtKg(st.perYear)} of CO₂ a year</p>
     <div class="panel growing">
-      <div><small>Leaves ready to gather</small><span class="tick" data-live="ripe-all">${fmtTick(ripeAll())}</span></div>
+      <div><small>Leaves ready to gather</small>${meterHTML(ripeAll(), 'data-live="ripe-all"')}</div>
       <button class="btn gold" data-gather>Gather all</button>
     </div>
     <div class="grove-grid">${state.trees.map(miniHTML).join('')}</div>`;
@@ -116,7 +120,7 @@ function openTree(id) {
   const sn = seasonNote(t.lat, speciesById(t.speciesId));
   sheet.innerHTML = `
     <div class="sheet-body">
-      <button class="sheet-close" aria-label="Close">✕</button>
+      <button class="sheet-close" aria-label="Close">${icon('close')}</button>
       ${cardHTML(t)}
       <p class="hint-flip">Tap the card to turn it over</p>
       <div class="co2-row">
@@ -124,9 +128,9 @@ function openTree(id) {
         <div><b>${fmtKg(t.co2Year / 12)}</b><span>a month</span></div>
         <div><b>${fmtKg(t.co2Year)}</b><span>a year</span></div>
       </div>
-      <div class="season"><span>${sn.icon}</span><span>${sn.text}</span></div>
+      <div class="season">${icon(sn.icon)}<span>${sn.text}</span></div>
       <div class="panel growing">
-        <div><small>Leaves on this tree</small><span class="tick" data-live-tree="${esc(t.id)}">${fmtTick(ripe(t))}</span></div>
+        <div><small>Leaves on this tree</small>${meterHTML(ripe(t), `data-live-tree="${esc(t.id)}"`)}</div>
         <button class="btn gold" data-gather>Gather</button>
       </div>
       <div class="actions${EXCHANGE ? ' two' : ''}">
@@ -190,7 +194,7 @@ async function openWorldTree(token, listing = null) {
   const price = t.price ? Number(t.price) : null;
   sheet.innerHTML = `
     <div class="sheet-body">
-      <button class="sheet-close" aria-label="Close">✕</button>
+      <button class="sheet-close" aria-label="Close">${icon('close')}</button>
       ${cardHTML(t)}
       <p class="hint-flip">Looked after by <b>${esc(t.ownerName)}</b> · tap the card to turn it over</p>
       <div class="co2-row">
@@ -277,7 +281,7 @@ async function renderMarket() {
 }
 
 // ---------- wallet ----------
-const LEDGER_ICON = { discovery: '✦', gather: '❧', release: '○', buy: '⇄', sale: '⇄' };
+const LEDGER_ICON = { discovery: 'spark', gather: 'leaf', release: 'release', buy: 'trade', sale: 'trade' };
 async function renderWallet() {
   const el = $('#view-wallet');
   const p = state.profile;
@@ -293,19 +297,19 @@ async function renderWallet() {
       <div class="unit">1 Leaf = 1 kg of CO₂ your trees are estimated to have captured</div>
     </div>
     <div class="panel growing">
-      <div><small>Growing on your trees right now</small><span class="tick" data-live="ripe-all">${fmtTick(ripeAll())}</span><small>about ${fmtLeaves(ratePerDay())} a day</small></div>
+      <div><small>Growing on your trees right now</small>${meterHTML(ripeAll(), 'data-live="ripe-all"')}<small>${fmtRate(ratePerDay())}</small></div>
       <button class="btn gold" data-gather ${state.trees.length ? '' : 'disabled'}>Gather</button>
     </div>
     <div class="panel">
       <div class="eyebrow">Since you became their steward</div>
       <div class="row"><span style="color:var(--dim)">Your trees have captured about</span><b style="font-family:var(--display);font-size:24px" data-live="captured">${fmtKg(cap)}</b></div>
-      ${cap > 0.05 ? `<div class="equiv">🚗 <span>the CO₂ from driving <b>${fmtInt(Math.max(1, eq.carKm))} km</b> in a petrol car</span></div>
-      <div class="equiv">🔋 <span>or charging a phone <b>${fmtInt(eq.phoneCharges)}</b> times</span></div>` : ''}
+      ${cap > 0.05 ? `<div class="equiv">${icon('car')}<span>the CO₂ from driving <b>${fmtInt(Math.max(1, eq.carKm))} km</b> in a petrol car</span></div>
+      <div class="equiv">${icon('phone')}<span>or charging a phone <b>${fmtInt(eq.phoneCharges)}</b> times</span></div>` : ''}
     </div>
     <div class="panel">
       <div class="eyebrow">History</div>
       ${ledger.length ? `<ul class="ledger">${ledger.map((l) => `
-        <li><span>${LEDGER_ICON[l.kind] || '·'} ${esc(l.note)}<br><span class="when">${ago(l.at)}</span></span>${Number(l.amount) ? `<span class="amt${l.amount < 0 ? ' neg' : ''}">${l.amount < 0 ? '−' : '+'}${fmtLeaves(Math.abs(l.amount))}</span>` : ''}</li>`).join('')}</ul>`
+        <li>${icon(LEDGER_ICON[l.kind] || 'leaf', 'led')}<span class="what">${esc(l.note)}<br><span class="when">${ago(l.at)}</span></span>${Number(l.amount) ? `<span class="amt${l.amount < 0 ? ' neg' : ''}">${l.amount < 0 ? '−' : '+'}${fmtAmount(l.amount)}</span>` : ''}</li>`).join('')}</ul>`
         : '<p style="color:var(--dim);margin:0">Capture a tree to earn your first Leaves.</p>'}
     </div>
     <p class="fine">Leaves are play credits based on estimates. They are not certified carbon credits, cannot be used to claim an offset, and have no money value.</p>`;
@@ -470,7 +474,16 @@ async function boot() {
 
   if (state.profile) return enter({ fresh: false });
   const form = $('#onboard');
-  form.hidden = false;
+  const intro = $('#intro'), slides = $('.slides', intro), dots = $$('.dots i', intro), next = $('[data-next]', intro);
+  splash.classList.add('onboarding');
+  intro.hidden = false;
+  const at = () => Math.round(slides.scrollLeft / slides.clientWidth);
+  slides.addEventListener('scroll', () => {
+    const i = at();
+    dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    next.style.visibility = i >= dots.length - 1 ? 'hidden' : '';
+  }, { passive: true });
+  next.onclick = () => slides.scrollTo({ left: (at() + 1) * slides.clientWidth, behavior: 'smooth' });
   form.onsubmit = async (e) => {
     e.preventDefault();
     const name = $('#steward-name').value.trim();
