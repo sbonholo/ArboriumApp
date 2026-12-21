@@ -66,6 +66,9 @@ The steward can always correct the result. Without an endpoint, stewards record 
 www/index.html        shell
 www/css/app.css       styles
 www/js/app.js         navigation, grove, exchange, wallet, profile
+www/js/icons.js       the line-icon set and the Leaf meter
+www/js/silhouette.js  drawn stand-ins for trees without a photo
+tools/store-shots.cjs store screenshots (App Store and Google Play sizes)
 www/js/capture.js     camera → scan → field notes → mint
 www/js/map.js         globe, tree layers, OpenStreetMap lookups
 www/js/game.js        rules: minting, Leaves, ranks, duplicate distances

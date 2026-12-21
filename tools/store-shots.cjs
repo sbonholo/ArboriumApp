@@ -1,6 +1,7 @@
 // Store screenshots: drives the app with a fake camera, then frames five screens with captions.
 // Usage: python3 -m http.server 8777 -d www &  node tools/store-shots.cjs <fake-camera.mjpeg>
-// Output: store/screenshots/0N-*.png at 1290 x 2796 (App Store 6.7", also accepted by Google Play).
+// Output: store/screenshots/app-store/ (1290 x 2796) and store/screenshots/google-play/ (1080 x 1920,
+// because Google Play refuses anything taller than twice its width).
 const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
@@ -14,9 +15,9 @@ fs.mkdirSync(RAW, { recursive: true });
 
 const SHOTS = [
   ['01-catch', 'Catch a real tree', 'Point your camera at any tree on your street.'],
-  ['02-unique', 'Every tree is one of a kind', 'Find it first and its card is yours.'],
+  ['02-unique', 'Every tree is one of a kind', 'Each one gets its own card and token.'],
   ['03-leaves', 'Watch it grow Leaves', 'Every kilogram of CO₂ it captures becomes a Leaf.'],
-  ['04-world', "See the world's trees", 'A living map of every tree near you.'],
+  ['04-world', "See the world's trees", 'Mapped street trees around you, ready to find.'],
   ['05-grove', 'Grow your grove', 'Collect species from oaks to ancient giants.'],
 ];
 
@@ -37,6 +38,9 @@ const SHOTS = [
   }
   wild[0] = { type: 'node', id: 9001, lat: LAT + 0.00004, lon: LNG + 0.00003, tags: { natural: 'tree', species: 'Castanea sativa', circumference: '1.9', height: '21' } };
   await page.route('**/api/interpreter', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ elements: wild }) }));
+  // shoot what the store build ships: no Exchange tab, no file export
+  const cfg = fs.readFileSync(path.join(__dirname, '..', 'www', 'js', 'config.js'), 'utf8');
+  await page.route('**/js/config.js', (route) => route.fulfill({ contentType: 'text/javascript', body: `${cfg}\nObject.assign(window.ARBORIUM, { exchange: false, app: true });` }));
   const raw = (n) => page.screenshot({ path: path.join(RAW, n + '.png') });
 
   await page.goto(BASE);
@@ -109,24 +113,37 @@ const SHOTS = [
   await page.waitForTimeout(1500);
   await raw('05-grove');
 
-  // frame each one
-  const W = 1290, H = 2796;
-  const frame = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-  for (const [n, title, sub] of SHOTS) {
-    const img = 'data:image/png;base64,' + fs.readFileSync(path.join(RAW, n + '.png')).toString('base64');
-    await frame.setContent(`<!doctype html><html><head><style>
-      @font-face { font-family: Fraunces; src: url(${BASE}fonts/fraunces.woff2) format('woff2'); font-weight: 100 900; }
-      @font-face { font-family: Manrope; src: url(${BASE}fonts/manrope.woff2) format('woff2'); font-weight: 200 800; }
-      html, body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; }
-      body { background: radial-gradient(120% 55% at 50% 0%, #11402c 0%, #07160f 55%, #04100b 100%); color: #eafff4; font-family: Manrope, sans-serif; text-align: center; }
-      h1 { font-family: Fraunces, serif; font-weight: 500; font-size: 100px; line-height: 1.04; letter-spacing: -.02em; margin: 150px 50px 0; white-space: nowrap; font-variation-settings: 'SOFT' 100, 'WONK' 1;
-        background: linear-gradient(180deg, #f6fffa 30%, #8dffc2 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-      p { font-size: 44px; color: #a5c9b8; margin: 28px 90px 0; line-height: 1.3; font-weight: 500; }
-      .phone { position: absolute; left: 50%; top: 600px; width: 960px; transform: translateX(-50%); border-radius: 92px; padding: 22px; background: linear-gradient(160deg, #2b4a3d, #0d1f17 40%, #1c3329); box-shadow: 0 0 0 3px rgba(150, 255, 205, .18), 0 60px 140px rgba(0, 0, 0, .65), 0 0 180px -20px rgba(125, 255, 185, .35); }
-      .phone img { display: block; width: 100%; border-radius: 72px; }
-    </style></head><body><h1>${title}</h1><p>${sub}</p><div class="phone"><img src="${img}"></div></body></html>`);
-    await frame.waitForTimeout(500);
-    await frame.screenshot({ path: path.join(OUT, n + '.png') });
+  // frame each one, once per store
+  const font = (f) => 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, '..', 'www', 'fonts', f)).toString('base64');
+  const fraunces = font('fraunces.woff2'), manrope = font('manrope.woff2');
+  const SIZES = [
+    { dir: 'app-store', w: 1290, h: 2796, h1: 100, p: 44, top: 150, phoneTop: 600, phoneW: 960 },
+    { dir: 'google-play', w: 1080, h: 1920, h1: 80, p: 36, top: 80, phoneTop: 330, phoneW: 700 },
+  ];
+  for (const z of SIZES) {
+    fs.mkdirSync(path.join(OUT, z.dir), { recursive: true });
+    const frame = await browser.newPage({ viewport: { width: z.w, height: z.h }, deviceScaleFactor: 1 });
+    const k = z.phoneW / 960;
+    for (const [n, title, sub] of SHOTS) {
+      const img = 'data:image/png;base64,' + fs.readFileSync(path.join(RAW, n + '.png')).toString('base64');
+      await frame.setContent(`<!doctype html><html><head><style>
+        @font-face { font-family: Fraunces; src: url(${fraunces}) format('woff2'); font-weight: 100 900; }
+        @font-face { font-family: Manrope; src: url(${manrope}) format('woff2'); font-weight: 200 800; }
+        html, body { margin: 0; width: ${z.w}px; height: ${z.h}px; overflow: hidden; }
+        body { background: radial-gradient(120% 55% at 50% 0%, #11402c 0%, #07160f 55%, #04100b 100%); color: #eafff4; font-family: Manrope, sans-serif; text-align: center; }
+        h1 { font-family: Fraunces, serif; font-weight: 500; font-size: ${z.h1}px; line-height: 1.2; letter-spacing: -.02em; margin: ${z.top}px 0 0; white-space: nowrap; font-variation-settings: 'SOFT' 100, 'WONK' 1;
+          background: linear-gradient(180deg, #f6fffa 30%, #8dffc2 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        p { font-size: ${z.p}px; color: #a5c9b8; margin: ${z.p * 0.35}px 40px 0; line-height: 1.3; font-weight: 500; }
+        .phone { position: absolute; left: 50%; top: ${z.phoneTop}px; box-sizing: border-box; width: ${z.phoneW}px; transform: translateX(-50%); border-radius: ${92 * k}px; padding: ${22 * k}px; background: linear-gradient(160deg, #2b4a3d, #0d1f17 40%, #1c3329); box-shadow: 0 0 0 3px rgba(150, 255, 205, .18), 0 60px 140px rgba(0, 0, 0, .65), 0 0 180px -20px rgba(125, 255, 185, .35); }
+        .phone img { display: block; width: 100%; border-radius: ${72 * k}px; }
+      </style></head><body><h1>${title}</h1><p>${sub}</p><div class="phone"><img src="${img}"></div></body></html>`);
+      await frame.evaluate(() => document.fonts.ready);
+      const wide = await frame.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('h1')); return r.getBoundingClientRect().width; });
+      if (wide > z.w - 60) errs.push(`${z.dir}/${n}: title is too wide (${Math.round(wide)}px)`);
+      if (!(await frame.evaluate(() => document.fonts.check('100px Fraunces') && document.fonts.check('40px Manrope')))) errs.push('caption fonts did not load');
+      await frame.screenshot({ path: path.join(OUT, z.dir, n + '.png') });
+    }
+    await frame.close();
   }
   console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'ok, no page errors');
   await browser.close();

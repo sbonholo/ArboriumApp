@@ -3,8 +3,8 @@ import { store } from './store.js';
 import * as game from './game.js';
 import { state, level, ripe, ripeAll, ratePerDay, capturedSinceMint, stats, LEVELS } from './game.js';
 import { RARITY, seasonNote, equivalents } from './carbon.js';
-import { speciesById } from './species.js';
-import { initMap, setTrees, setMe, flyTo, resizeMap, refreshWorld, forgetWorldTree } from './map.js';
+import { speciesById, matchSpecies } from './species.js';
+import { initMap, setTrees, setMe, flyTo, resizeMap, refreshWorld, forgetWorldTree, guideFrom, stopGuide } from './map.js';
 import { openCapture } from './capture.js';
 import { cardHTML, bindCard, miniHTML } from './card.js';
 import { growTree, flyTo as sparkTo, burst, chime, buzz, setSound } from './fx.js';
@@ -302,7 +302,7 @@ async function renderWallet() {
     </div>
     <div class="panel">
       <div class="eyebrow">Since you became their steward</div>
-      <div class="row"><span style="color:var(--dim)">Your trees have captured about</span><b style="font-family:var(--display);font-size:24px" data-live="captured">${fmtKg(cap)}</b></div>
+      <div class="row"><span style="color:var(--dim)">Your trees have captured about</span><b style="font-family:var(--display);font-size:var(--fs-3)" data-live="captured">${fmtKg(cap)}</b></div>
       ${cap > 0.05 ? `<div class="equiv">${icon('car')}<span>the CO₂ from driving <b>${fmtInt(Math.max(1, eq.carKm))} km</b> in a petrol car</span></div>
       <div class="equiv">${icon('phone')}<span>or charging a phone <b>${fmtInt(eq.phoneCharges)}</b> times</span></div>` : ''}
     </div>
@@ -325,7 +325,7 @@ function renderMe() {
     <div class="eyebrow">Steward</div>
     <h2>${esc(p.name)}</h2>
     <div class="panel" style="margin-top:16px">
-      <div class="row"><b style="font-family:var(--display);font-size:22px">${lv.name}</b><span style="color:var(--dim);font-size:13px">${fmtInt(p.xp)} XP</span></div>
+      <div class="row"><b style="font-family:var(--display);font-size:var(--fs-3)">${lv.name}</b><span style="color:var(--dim);font-size:var(--fs-2)">${fmtInt(p.xp)} XP</span></div>
       <div class="levelbar"><i style="width:${Math.round(lv.progress * 100)}%"></i></div>
       <span class="fine">${lv.next ? `${fmtInt(lv.toNext)} XP to ${lv.next}` : 'The highest rank in the forest'} · rank ${lv.index + 1} of ${LEVELS.length}</span>
     </div>
@@ -370,13 +370,14 @@ function renderMe() {
 
 // ---------- capture ----------
 function startCapture() {
+  pauseGuide();
   openCapture({
     onFix: (fix) => { me = fix; setMe(fix.lat, fix.lng); },
-    onMinted: () => { setTrees(state.trees); paintHud(); refreshWorld(); },
+    onMinted: () => { setTrees(state.trees); guide(); paintHud(); refreshWorld(); },
     onShowOnMap: (t) => { show('map'); flyTo(t.lat, t.lng, 18); },
     onOpenTree: (id) => openTree(id),
     onOpenWorldTree: (token) => openWorldTree(token),
-    onClose: () => { paintHud(); show(document.body.dataset.view); },
+    onClose: () => { paintHud(); show(document.body.dataset.view); guide(); },
   });
 }
 
@@ -391,6 +392,7 @@ function locate({ silent = false } = {}) {
       me = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
       setMe(me.lat, me.lng);
       flyTo(me.lat, me.lng, 17);
+      guide();
     },
     (err) => {
       fab.classList.remove('busy');
@@ -398,6 +400,37 @@ function locate({ silent = false } = {}) {
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
   );
+}
+
+// Until the first tree is captured, an arrow leads to the nearest mapped tree.
+let guideWatch = null, guideId = null;
+function wildName(tags) {
+  if (tags['species:en']) return tags['species:en'];
+  const m = matchSpecies(tags.species, tags.genus);
+  return m && (tags.species || !m.s.includes(' ')) ? m.c : tags.species || tags.genus || 'tree';
+}
+// Two position watches at once can starve each other, so the guide rests while the capture runs its own.
+function pauseGuide() {
+  if (guideWatch != null) navigator.geolocation.clearWatch(guideWatch);
+  guideWatch = null;
+}
+function guide() {
+  if (state.trees.length || !me) {
+    pauseGuide();
+    guideId = null;
+    stopGuide();
+    return;
+  }
+  if (!$('#capture').hidden) return; // it resumes when the capture closes
+  guideWatch ??= navigator.geolocation.watchPosition((p) => {
+    me = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
+    setMe(me.lat, me.lng);
+    guide();
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 5000 });
+  const near = guideFrom(me.lat, me.lng);
+  if (!near || near.id === guideId) return;
+  guideId = near.id;
+  hint(`Nearest mapped tree: <b>${esc(wildName(near.tags))}</b>. Follow the arrow, then tap the glowing button.`, 12000);
 }
 
 function hint(html, ms = 6000) {
@@ -428,6 +461,7 @@ async function boot() {
   game.onChange((what) => {
     if (what !== 'sync') return;
     setTrees(state.trees);
+    guide();
     paintHud();
     const v = document.body.dataset.view;
     if (v && v !== 'map' && $('#sheet').hidden) show(v);
@@ -446,10 +480,15 @@ async function boot() {
     onWorldTree: (token) => openWorldTree(token),
     fetchWorld: registryOn ? (...box) => game.worldTrees(...box) : null,
     onWild: (w) => {
-      const name = w.tags['species:en'] || w.tags.species || w.tags.genus || 'tree';
+      const name = wildName(w.tags);
       hint(`<b>Wild ${esc(name)}</b> · nobody has registered it yet. Walk up to it and capture it.`);
     },
-    onWildCount: (n) => { if (n) hint(`<b>${fmtInt(n)} mapped trees</b> around here are waiting for a steward.`); },
+    onWildCount: (n) => {
+      if (!state.trees.length && me) {
+        guide();
+        if (!guideId) hint('No mapped trees here yet. <b>Any tree you can see counts</b>: walk up and capture it.', 9000);
+      } else if (n) hint(`<b>${fmtInt(n)} mapped trees</b> around here are waiting for a steward.`);
+    },
     onReady: () => setTrees(state.trees),
   });
 

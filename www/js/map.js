@@ -66,7 +66,7 @@ const STYLE = {
   ],
 };
 
-let map, meMarker, cb = {};
+let map, meMarker, nearMarker, openWild = [], cb = {};
 let userTouched = false, spinning = false;
 let treeData = [];
 const wildCache = new Map(); // id → {id, lat, lng, tags}
@@ -138,6 +138,7 @@ export function initMap(el, callbacks = {}) {
       map.on('mouseenter', l, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; });
     }
+    map.on('zoom', paintGuide);
     map.on('moveend', scheduleWild);
     map.on('moveend', scheduleWorld);
 
@@ -196,9 +197,11 @@ function pushWild() {
   const claimed = new Set(treeData.map((t) => t.osmId).filter(Boolean));
   const regs = [...treeData, ...worldCache.values()];
   const feats = [];
+  openWild = [];
   for (const w of wildCache.values()) {
     if (claimed.has(w.id)) continue;
     if (regs.some((t) => Math.abs(t.lat - w.lat) < 1e-4 && distanceM(t.lat, t.lng, w.lat, w.lng) < 5)) continue;
+    openWild.push(w);
     feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [w.lng, w.lat] }, properties: { id: w.id } });
   }
   src.setData(fc(feats));
@@ -284,6 +287,44 @@ export function setMe(lat, lng) {
     el.innerHTML = '<i></i>';
     meMarker = new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(map);
   } else meMarker.setLngLat([lng, lat]);
+}
+
+// First-run guide: ring the nearest unregistered mapped tree and point at it from the "me" dot.
+export function guideFrom(lat, lng) {
+  let best = null;
+  for (const w of openWild) {
+    const dist = distanceM(lat, lng, w.lat, w.lng);
+    if (dist <= 500 && (!best || dist < best.dist)) best = { ...w, dist };
+  }
+  if (!map || !best) { stopGuide(); return null; }
+  if (!nearMarker) {
+    const el = document.createElement('div');
+    el.className = 'near-ping';
+    el.innerHTML = '<u></u><b></b>';
+    nearMarker = new maplibregl.Marker({ element: el }).setLngLat([best.lng, best.lat]).addTo(map);
+  } else nearMarker.setLngLat([best.lng, best.lat]);
+  const here = best.dist < 6;
+  nearMarker.getElement().querySelector('b').textContent = here ? 'Right here' : `${Math.round(best.dist)} m`;
+  const dot = meMarker?.getElement();
+  if (dot) {
+    const deg = Math.atan2((best.lng - lng) * Math.cos((lat * Math.PI) / 180), best.lat - lat) * (180 / Math.PI);
+    dot.querySelector('i').style.transform = `rotate(${deg.toFixed(1)}deg)`;
+    dot.dataset.guide = here ? '' : '1';
+  }
+  paintGuide();
+  return best;
+}
+export function stopGuide() {
+  nearMarker?.remove();
+  nearMarker = null;
+  meMarker?.getElement().classList.remove('guiding');
+}
+function paintGuide() {
+  if (!nearMarker) return;
+  const far = map.getZoom() < 14.5;
+  nearMarker.getElement().classList.toggle('far', far);
+  const dot = meMarker?.getElement();
+  dot?.classList.toggle('guiding', !far && dot.dataset.guide === '1');
 }
 
 export function flyTo(lat, lng, zoom = 17, opts = {}) {

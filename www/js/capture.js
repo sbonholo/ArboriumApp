@@ -7,6 +7,7 @@ import { cardHTML, bindCard } from './card.js';
 import { growTree, hashSeed, burst, chime, buzz } from './fx.js';
 import { $, $$, esc, fmtKg, fmtInt, fmtRate, sleep, toast } from './ui.js';
 import { icon } from './icons.js';
+import { silhouette } from './silhouette.js';
 
 let root, s, opts;
 
@@ -282,7 +283,7 @@ function dupeStep(list, blocked) {
       <div class="dupe-list">
         ${list.map(({ tree, dist }) => `
           <button class="dupe" data-tree="${esc(tree.id)}">
-            ${tree.thumb ? `<img src="${esc(tree.thumb)}" alt="">` : '<span class="dupe-ph"></span>'}
+            <img src="${esc(tree.thumb || silhouette(tree))}" alt="">
             <span><b>${esc(tree.common)}</b><span>${esc(tree.token)} · ${fmtInt(Math.max(1, dist))} m away · steward ${esc(tree.ownerName)}</span></span>
           </button>`).join('')}
       </div>
