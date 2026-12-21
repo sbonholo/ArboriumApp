@@ -83,3 +83,14 @@ www/js/store.js       device storage
 - `nominatim.openstreetmap.org`: street name for a newly registered tree (one request per tree).
 
 Map data © OpenStreetMap contributors.
+
+## Shared world registry
+
+Arborium runs on the device by default and switches to the shared registry when `supabaseUrl` and `supabaseKey` are set in `www/js/config.js` (publishable key only).
+
+- Hosted in the shared Supabase project, in its own `arborium` schema (`supabase/migrations/`).
+- Clients never touch the tables. All access goes through `public.arb_*` SECURITY DEFINER functions: join, me, mint, gather, release, world, tree, check_spot, stats, ledger, market, list, unlist, buy.
+- Each device creates a random steward key. The server stores only its SHA-256 hash. The key is in the Export file; keep it private.
+- The server is the authority. It recomputes carbon from its own species table, so a tampered client can't inflate trees. It enforces the 4 m / 14 m duplicate rules worldwide under a neighbourhood lock, refuses reused photos (SHA-256) and fixes worse than ±100 m, caps finds at 100 trees a day, and accrues Leaves on its own clock.
+- Trades are atomic. The buyer pays and the card moves in one transaction. Leaves grown before the sale go to the seller.
+- If the device is offline, the tree is saved locally and pushed on the next sync. If someone else registered that spot first, the tree is marked "Not registered" and earns nothing.

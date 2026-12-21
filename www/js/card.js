@@ -9,11 +9,12 @@ const photoUrls = new Map();
 export async function photoUrl(tree) {
   if (photoUrls.has(tree.id)) return photoUrls.get(tree.id);
   const blob = await store.getPhoto(tree.id);
-  const url = blob ? URL.createObjectURL(blob) : tree.thumb;
+  const url = blob ? URL.createObjectURL(blob) : (tree.thumb || NO_PHOTO);
   photoUrls.set(tree.id, url);
   return url;
 }
 
+const NO_PHOTO = 'img/icon.svg';
 const SOURCE = { ai: 'Arborium AI', map: 'OpenStreetMap record', steward: 'Steward field notes' };
 
 export function cardHTML(t) {
@@ -23,7 +24,7 @@ export function cardHTML(t) {
     <div class="tcard r-${r.key}" data-card="${esc(t.id)}" style="--rc:${r.color}" role="button" tabindex="0" aria-label="${esc(t.common)} card. Tap to turn over.">
       <div class="tcard-inner">
         <div class="tcard-face tcard-front">
-          <img class="tcard-photo" src="${esc(t.thumb)}" alt="Photo of the ${esc(t.common)}">
+          <img class="tcard-photo" src="${esc(t.thumb || NO_PHOTO)}" alt="Photo of the ${esc(t.common)}">
           <div class="tcard-foil"></div><div class="tcard-glare"></div>
           <div class="tcard-shade"></div>
           <div class="tcard-top"><span class="badge">${r.name}</span><span class="token">${esc(t.token)}</span></div>
@@ -49,7 +50,8 @@ export function cardHTML(t) {
             <dt>Identified by</dt><dd>${SOURCE[t.idSource] || SOURCE.steward}</dd>
             <dt>Registered</dt><dd>${fmtDate(t.mintedAt)}</dd>
             <dt>Steward</dt><dd>${esc(t.ownerName)}</dd>
-            <dt>Photo fingerprint</dt><dd>${esc(t.photoHash.slice(0, 10))}…${esc(t.photoHash.slice(-6))}</dd>
+            ${t.photoHash ? `<dt>Photo fingerprint</dt><dd>${esc(t.photoHash.slice(0, 10))}…${esc(t.photoHash.slice(-6))}</dd>` : ''}
+            <dt>Registry</dt><dd>${t.conflict ? 'Not registered: another tree holds this spot' : t.cloud === false ? 'Waiting to sync' : 'Shared world registry'}</dd>
           </dl>
         </div>
       </div>
@@ -109,8 +111,9 @@ export function miniHTML(t, i = 0) {
   const rp = ripe(t);
   return `
   <button class="mini" data-tree="${esc(t.id)}" style="--rc:${r.color};animation-delay:${Math.min(i, 10) * 45}ms">
-    <img src="${esc(t.thumb)}" alt="" loading="lazy">
+    <img src="${esc(t.thumb || NO_PHOTO)}" alt="" loading="lazy">
     <span class="m-rar">${r.name}</span>
+    ${t.price ? `<span class="m-flag">For trade · ${fmtLeaves(t.price)}</span>` : t.conflict ? '<span class="m-flag bad">Not registered</span>' : t.cloud === false ? '<span class="m-flag">Syncing…</span>' : ''}
     <span class="m-ripe" data-ripe="${esc(t.id)}"${rp < 0.001 ? ' hidden' : ''}>+${fmtLeaves(rp)}</span>
     <span class="m-info"><span class="m-name">${esc(t.common)}</span><br><span class="m-co2">${fmtKg(t.co2Year)} CO₂ a year</span></span>
   </button>`;

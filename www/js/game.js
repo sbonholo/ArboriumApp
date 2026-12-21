@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import { speciesById } from './species.js';
 import { estimate, RARITY } from './carbon.js';
+import * as cloud from './cloud.js';
 
 export const RULES = {
   dupBlockM: 4, // no second tree within this distance of a registered one
@@ -57,6 +58,105 @@ export async function init() {
   state.trees = (await store.listTrees()).sort((a, b) => b.mintedAt - a.mintedAt);
   state.ready = true;
   emit('init');
+  if (state.profile) sync();
+}
+
+// ---------- shared registry ----------
+// The server is the source of truth for balances, ownership and carbon once a tree is
+// registered there. Local-only trees (made offline) are pushed on the next sync.
+export const cloudOn = () => cloud.enabled && Boolean(state.profile?.key);
+let syncing = null;
+
+function applySteward(st) {
+  if (!st) return;
+  Object.assign(state.profile, { cloudId: st.id, balance: Number(st.balance), earned: Number(st.earned), xp: st.xp });
+}
+
+function mergeServerTree(local, srv) {
+  return Object.assign(local || {}, srv, {
+    id: local?.id || srv.id,
+    thumb: srv.thumb || local?.thumb || '',
+    cloud: true,
+    price: srv.price == null ? null : Number(srv.price),
+  });
+}
+
+export function sync() {
+  if (!cloudOn()) return Promise.resolve(false);
+  if (!syncing) syncing = doSync().finally(() => { syncing = null; });
+  return syncing;
+}
+
+async function doSync() {
+  const p = state.profile;
+  if (!p.key) { p.key = cloud.newKey(); await store.saveProfile(p); }
+  try {
+    if (!p.cloudId) applySteward(await cloud.rpc('arb_join', { p_key: p.key, p_name: p.name }));
+    for (const t of state.trees.filter((x) => !x.cloud && !x.conflict)) {
+      const r = await pushMint(t, Boolean(t.confirmedDistinct));
+      if (r.ok) { mergeServerTree(t, r.tree); delete t.cardThumb; } else t.conflict = r.reason;
+      await store.putTree(t);
+    }
+    const me = await cloud.rpc('arb_me', { p_key: p.key });
+    applySteward(me.steward);
+    const seen = new Set();
+    for (const srv of me.trees) {
+      seen.add(srv.token);
+      // look up at each step: a purchase or mint may land while this sync is running
+      let t = state.trees.find((x) => x.token === srv.token);
+      if (!t) {
+        const full = await cloud.rpc('arb_tree', { p_token: srv.token }).catch(() => null);
+        t = state.trees.find((x) => x.token === srv.token);
+        if (!t) { t = mergeServerTree(null, { ...srv, thumb: full?.thumb || '' }); state.trees.push(t); }
+      } else mergeServerTree(t, srv);
+      await store.putTree(t);
+    }
+    // registered trees that are no longer ours (sold, or released on another device)
+    for (const t of state.trees.filter((x) => x.cloud && !seen.has(x.token))) await store.deleteTree(t.id);
+    const keep = new Map();
+    for (const x of state.trees) if ((!x.cloud || seen.has(x.token)) && !keep.has(x.token)) keep.set(x.token, x);
+    state.trees = [...keep.values()].sort((a, b) => b.mintedAt - a.mintedAt);
+    p.syncedAt = Date.now();
+    await store.saveProfile(p);
+    emit('sync');
+    return true;
+  } catch (err) {
+    if (!err.offline) console.warn('sync', err);
+    return false;
+  }
+}
+
+function mintPayload(t) {
+  const { token, speciesId, common, sci, lat, lng, accuracy, place, dbh, height, health, idSource, confidence, photoHash, osmId, thumb } = t;
+  return { token, speciesId, common, sci, lat, lng, accuracy, place, dbh, height, health, idSource, confidence, photoHash, osmId, thumb: t.cardThumb || thumb };
+}
+
+async function pushMint(t, confirm) {
+  for (let i = 0; i < 3; i++) {
+    const r = await cloud.rpc('arb_mint', { p_key: state.profile.key, p_tree: mintPayload(t), p_confirm: confirm });
+    if (r.ok || r.reason !== 'token_taken') return r;
+    t.token = newToken();
+  }
+  return { ok: false, reason: 'token_taken' };
+}
+
+// Registered trees around a spot, from everyone (falls back to this device's grove offline).
+export async function treesAround(lat, lng, radiusM = RULES.dupAskM) {
+  const local = nearbyTrees(lat, lng, radiusM).map(({ tree, dist }) => ({ tree, dist }));
+  if (!cloudOn()) return local;
+  try {
+    const remote = await cloud.rpc('arb_check_spot', { p_lat: lat, p_lng: lng }, { timeout: 8000 });
+    const have = new Set(local.map((x) => x.tree.token));
+    for (const r of remote) {
+      if (have.has(r.token) || r.dist > radiusM) continue;
+      local.push({ tree: { id: `cloud:${r.token}`, token: r.token, common: r.common, thumb: r.thumb || '', ownerName: r.ownerName, rarity: r.rarity }, dist: Number(r.dist) });
+    }
+    return local.sort((a, b) => a.dist - b.dist);
+  } catch { return local; }
+}
+
+export class MintRefused extends Error {
+  constructor(reason, nearby = []) { super(reason); this.reason = reason; this.nearby = nearby; }
 }
 
 export async function createProfile(name) {
@@ -68,9 +168,11 @@ export async function createProfile(name) {
     xp: 0,
     earned: 0,
     sound: true,
+    key: cloud.newKey(),
   };
   await store.saveProfile(state.profile);
   emit('profile');
+  sync();
 }
 
 export async function updateProfile(patch) {
@@ -88,12 +190,15 @@ export function level(xp = state.profile?.xp || 0) {
 
 // Leaves grown on one tree since they were last gathered. 1 Leaf = 1 kg CO₂ (estimated).
 export function ripe(tree, now = Date.now()) {
+  if (!earning(tree)) return 0;
   return Math.max(0, (tree.co2Year / SEC_PER_YEAR) * ((now - tree.lastCollected) / 1000));
 }
 export const ripeAll = (now = Date.now()) => state.trees.reduce((s, t) => s + ripe(t, now), 0);
-export const ratePerDay = () => state.trees.reduce((s, t) => s + t.co2Year / 365.25, 0);
+// With the registry on, only registered trees earn; offline captures start once they sync.
+export const earning = (t) => !(cloud.enabled && state.profile?.key) || t.cloud === true;
+export const ratePerDay = () => state.trees.filter(earning).reduce((s, t) => s + t.co2Year / 365.25, 0);
 export const capturedSinceMint = (now = Date.now()) =>
-  state.trees.reduce((s, t) => s + (t.co2Year / SEC_PER_YEAR) * ((now - t.mintedAt) / 1000), 0);
+  state.trees.filter(earning).reduce((s, t) => s + (t.co2Year / SEC_PER_YEAR) * ((now - t.mintedAt) / 1000), 0);
 
 export function nearbyTrees(lat, lng, radiusM) {
   return state.trees
@@ -131,9 +236,33 @@ export async function mint(capture) {
     osmId: capture.osmId || null,
     photoHash: capture.photoHash,
     thumb: capture.thumb,
+    cardThumb: capture.cardThumb,
+    confirmedDistinct: Boolean(capture.confirmedDistinct),
     mintedAt: now,
     lastCollected: now,
+    cloud: false,
   };
+  if (cloudOn()) {
+    try {
+      if (!state.profile.cloudId) applySteward(await cloud.rpc('arb_join', { p_key: state.profile.key, p_name: state.profile.name }));
+      const r = await pushMint(tree, tree.confirmedDistinct);
+      if (!r.ok) throw new MintRefused(r.reason, r.nearby || []);
+      const before = level();
+      mergeServerTree(tree, r.tree);
+      delete tree.cardThumb;
+      await store.putTree(tree, capture.photo);
+      state.trees.unshift(tree);
+      applySteward(r.steward);
+      await store.saveProfile(state.profile);
+      await store.addLedger({ at: now, kind: 'discovery', amount: r.bonus, treeId: tree.id, note: `Discovered ${tree.common} · ${RARITY[tree.rarity].name}` });
+      const after = level();
+      emit('mint');
+      return { tree, bonus: r.bonus, xp: r.xp, firstOfSpecies: r.firstOfSpecies, levelUp: after.index > before.index ? after : null };
+    } catch (err) {
+      if (!err.offline) throw err; // refused or server error: tell the steward
+      // offline: register on the device now, push to the registry on the next sync
+    }
+  }
   const r = RARITY[tree.rarity];
   const firstOfSpecies = !state.trees.some((t) => t.speciesId === tree.speciesId);
   const xp = r.xp + (firstOfSpecies ? 15 : 0);
@@ -153,6 +282,21 @@ export async function mint(capture) {
 // Gather the Leaves from some or all trees into the wallet.
 export async function collect(ids = null) {
   const now = Date.now();
+  if (cloudOn()) {
+    const picked = state.trees.filter((t) => t.cloud && (!ids || ids.includes(t.id)) && ripe(t, now) >= MIN_GATHER);
+    if (!picked.length) return 0;
+    const r = await cloud.rpc('arb_gather', { p_key: state.profile.key, p_tokens: picked.map((t) => t.token) });
+    const at = new Map(r.trees.map((x) => [x.token, x.lastCollected]));
+    for (const t of picked) if (at.has(t.token)) { t.lastCollected = Math.min(now, at.get(t.token)); await store.putTree(t); }
+    applySteward(r.steward);
+    await store.saveProfile(state.profile);
+    const total = Number(r.amount);
+    if (total > 0) {
+      await store.addLedger({ at: now, kind: 'gather', amount: total, note: picked.length === 1 ? `Gathered from ${picked[0].common}` : `Gathered from ${picked.length} trees` });
+      emit('collect');
+    }
+    return total;
+  }
   const picked = state.trees.filter((t) => !ids || ids.includes(t.id));
   let total = 0;
   for (const t of picked) {
@@ -175,7 +319,11 @@ export async function collect(ids = null) {
 export async function releaseTree(id) {
   const t = state.trees.find((x) => x.id === id);
   if (!t) return;
-  await collect([id]);
+  if (cloudOn() && t.cloud) {
+    const r = await cloud.rpc('arb_release', { p_key: state.profile.key, p_token: t.token });
+    applySteward(r.steward);
+    await store.saveProfile(state.profile);
+  } else await collect([id]);
   await store.deleteTree(id);
   state.trees = state.trees.filter((x) => x.id !== id);
   await store.addLedger({ at: Date.now(), kind: 'release', amount: 0, note: `Released ${t.common} (${t.token})` });
@@ -190,4 +338,44 @@ export function stats() {
     stored: state.trees.reduce((s, t) => s + t.co2Stored, 0),
     perYear: state.trees.reduce((s, t) => s + t.co2Year, 0),
   };
+}
+
+// ---------- Canopy Exchange ----------
+export const market = () => cloud.rpc('arb_market', { p_limit: 80 });
+export const worldStats = () => cloud.rpc('arb_stats', {});
+export const worldTree = (token) => cloud.rpc('arb_tree', { p_token: token });
+export const worldTrees = (s, w, n, e) => cloud.rpc('arb_world', { p_south: s, p_west: w, p_north: n, p_east: e, p_limit: 800 }, { timeout: 10000 });
+
+export async function listTree(id, price) {
+  const t = state.trees.find((x) => x.id === id);
+  const r = await cloud.rpc('arb_list', { p_key: state.profile.key, p_token: t.token, p_price: price });
+  t.price = Number(r.price); t.listingId = r.listingId;
+  await store.putTree(t);
+  emit('market');
+}
+
+export async function unlistTree(id) {
+  const t = state.trees.find((x) => x.id === id);
+  await cloud.rpc('arb_unlist', { p_key: state.profile.key, p_token: t.token });
+  t.price = null; t.listingId = null;
+  await store.putTree(t);
+  emit('market');
+}
+
+export async function buy(listingId, price) {
+  if (!state.profile.cloudId) applySteward(await cloud.rpc('arb_join', { p_key: state.profile.key, p_name: state.profile.name }));
+  const r = await cloud.rpc('arb_buy', { p_key: state.profile.key, p_listing: listingId });
+  if (!r.ok) return r;
+  const tree = mergeServerTree(state.trees.find((x) => x.token === r.tree.token) || null, r.tree);
+  await store.putTree(tree);
+  if (!state.trees.includes(tree)) state.trees.unshift(tree);
+  applySteward(r.steward);
+  await store.saveProfile(state.profile);
+  await store.addLedger({ at: Date.now(), kind: 'buy', amount: -Number(price || 0), treeId: tree.id, note: `Bought ${tree.common} (${tree.token})` });
+  emit('buy');
+  return { ok: true, tree };
+}
+
+export async function cloudLedger(limit = 60) {
+  return cloud.rpc('arb_ledger', { p_key: state.profile.key, p_limit: limit });
 }

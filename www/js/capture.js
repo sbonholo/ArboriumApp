@@ -1,7 +1,7 @@
 // Capture flow: camera → position lock → registry and world-map checks → field notes → mint.
 import { speciesById, matchSpecies, searchSpecies, TYPE_LABEL } from './species.js';
 import { estimate, HUG, RARITY } from './carbon.js';
-import { state, RULES, nearbyTrees, mint, sha256Hex } from './game.js';
+import { state, RULES, nearbyTrees, treesAround, mint, sha256Hex, MintRefused } from './game.js';
 import { wildNear, placeName } from './map.js';
 import { cardHTML, bindCard } from './card.js';
 import { growTree, hashSeed, burst, chime, buzz } from './fx.js';
@@ -143,6 +143,8 @@ async function takeFrom(src) {
   const full = drawScaled(src, 1440);
   s.photo = await new Promise((res) => full.toBlob(res, 'image/jpeg', 0.86));
   s.thumb = drawScaled(full, 420).toDataURL('image/jpeg', 0.72);
+  s.cardThumb = drawScaled(full, 256).toDataURL('image/jpeg', 0.7); // shared with the registry
+  s.confirmedDistinct = false;
   s.aiImage = drawScaled(full, 1024).toDataURL('image/jpeg', 0.8);
   s.photoHash = await sha256Hex(s.photo);
   if (s.stillUrl) URL.revokeObjectURL(s.stillUrl);
@@ -226,8 +228,7 @@ async function scanStep() {
   } else l2.ok('Uncharted: you are the first to map it');
 
   const l3 = log('Checking the registry…');
-  await sleep(450);
-  const near = nearbyTrees(s.lat, s.lng, RULES.dupAskM);
+  const [near] = await Promise.all([treesAround(s.lat, s.lng, RULES.dupAskM), sleep(450)]);
   if (!alive()) return;
   if (near.length) l3.warn(near.length === 1 ? 'A registered tree is very close' : `${near.length} registered trees are very close`);
   else l3.ok('No tree is registered on this spot');
@@ -280,7 +281,7 @@ function dupeStep(list, blocked) {
       <div class="dupe-list">
         ${list.map(({ tree, dist }) => `
           <button class="dupe" data-tree="${esc(tree.id)}">
-            <img src="${esc(tree.thumb)}" alt="">
+            ${tree.thumb ? `<img src="${esc(tree.thumb)}" alt="">` : '<span class="dupe-ph"></span>'}
             <span><b>${esc(tree.common)}</b><span>${esc(tree.token)} · ${fmtInt(Math.max(1, dist))} m away · steward ${esc(tree.ownerName)}</span></span>
           </button>`).join('')}
       </div>
@@ -291,9 +292,13 @@ function dupeStep(list, blocked) {
     </div></div>`;
   $('[data-x]', root).onclick = close;
   $('[data-x2]', root).onclick = close;
-  $$('[data-tree]', root).forEach((b) => (b.onclick = () => { const id = b.dataset.tree; close(); opts.onOpenTree?.(id); }));
+  $$('[data-tree]', root).forEach((b) => (b.onclick = () => {
+    const id = b.dataset.tree;
+    close();
+    if (id.startsWith('cloud:')) opts.onOpenWorldTree?.(id.slice(6)); else opts.onOpenTree?.(id);
+  }));
   const diff = $('[data-diff]', root);
-  if (diff) diff.onclick = () => { prefill(); notesStep(); };
+  if (diff) diff.onclick = () => { s.confirmedDistinct = true; if (s.speciesId) notesStep(); else { prefill(); notesStep(); } };
 }
 
 // ---------- field notes ----------
@@ -432,11 +437,26 @@ async function doMint() {
       lat: s.lat, lng: s.lng, accuracy: s.osmId ? Math.min(s.accuracy, 3) : s.accuracy, place: s.place,
       speciesId: s.speciesId, common: s.customName?.common, sci: s.customName?.sci,
       idSource: s.idSource, confidence: s.confidence, dbh: Math.round(s.dbh * 10) / 10, height: s.height, health: s.health,
-      osmId: s.osmId, photo: s.photo, photoHash: s.photoHash, thumb: s.thumb,
+      osmId: s.osmId, photo: s.photo, photoHash: s.photoHash, thumb: s.thumb, cardThumb: s.cardThumb,
+      confirmedDistinct: s.confirmedDistinct,
     });
   } catch (err) {
-    console.error(err);
-    toast('Could not save the tree. Is your storage full?');
+    if (err instanceof MintRefused) {
+      const near = (err.nearby || []).map((n) => ({
+        tree: state.trees.find((t) => t.token === n.token) || { id: `cloud:${n.token}`, token: n.token, common: n.common, ownerName: n.ownerName, thumb: '' },
+        dist: Number(n.dist),
+      }));
+      if (err.reason === 'too_close') return dupeStep(near, true);
+      if (err.reason === 'confirm') return dupeStep(near, false);
+      toast({
+        same_photo: 'This photo is already on another Tree Card. Take a fresh photo of this tree.',
+        weak_fix: 'Your position is too rough to register (over 100 m). Step into the open and try again.',
+        daily_limit: 'You have registered 100 trees today. The registry opens again tomorrow.',
+      }[err.reason] || 'The registry refused this tree.');
+    } else {
+      console.error(err);
+      toast(err.code ? `Could not register the tree: ${err.message}` : 'Could not save the tree. Is your storage full?');
+    }
     btn.disabled = false;
     btn.textContent = 'Register this tree';
     return;

@@ -71,6 +71,8 @@ let userTouched = false, spinning = false;
 let treeData = [];
 const wildCache = new Map(); // id → {id, lat, lng, tags}
 let wildTimer = 0, wildSeen = new Set();
+const worldCache = new Map(); // token → tree registered by any steward
+let worldTimer = 0, worldFetch = null;
 
 const rarityColor = ['match', ['get', 'rarity'], 0, RARITY[0].color, 1, RARITY[1].color, 2, RARITY[2].color, 3, RARITY[3].color, 4, RARITY[4].color, RARITY[0].color];
 const fc = (features) => ({ type: 'FeatureCollection', features });
@@ -90,10 +92,19 @@ export function initMap(el, callbacks = {}) {
   map.on('load', () => {
     map.addSource('wild', { type: 'geojson', data: fc([]) });
     map.addSource('trees', { type: 'geojson', data: fc([]), cluster: true, clusterRadius: 42, clusterMaxZoom: 13 });
+    map.addSource('world', { type: 'geojson', data: fc([]) });
 
     map.addLayer({ id: 'wild-dot', type: 'circle', source: 'wild', minzoom: 15, paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 2, 19, 6],
       'circle-color': '#d9f5e6', 'circle-opacity': 0.28, 'circle-stroke-color': '#d9f5e6', 'circle-stroke-opacity': 0.6, 'circle-stroke-width': 1,
+    } });
+    // trees other stewards look after: softer, so your own grove stands out
+    map.addLayer({ id: 'world-glow', type: 'circle', source: 'world', paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 5, 10, 10, 18, 30], 'circle-color': rarityColor, 'circle-blur': 0.9, 'circle-opacity': 0.35,
+    } });
+    map.addLayer({ id: 'world-core', type: 'circle', source: 'world', paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 1.6, 10, 3.5, 18, 8], 'circle-color': rarityColor, 'circle-opacity': 0.8,
+      'circle-stroke-color': '#06140f', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 1, 0.4, 18, 1.5],
     } });
     map.addLayer({ id: 'cluster-glow', type: 'circle', source: 'trees', filter: ['has', 'point_count'], paint: {
       'circle-radius': ['step', ['get', 'point_count'], 26, 10, 34, 50, 44, 250, 56], 'circle-color': '#58ffa6', 'circle-blur': 1, 'circle-opacity': 0.5,
@@ -122,11 +133,13 @@ export function initMap(el, callbacks = {}) {
       const z = await map.getSource('trees').getClusterExpansionZoom(f.properties.cluster_id);
       map.easeTo({ center: f.geometry.coordinates, zoom: z + 0.5 });
     });
-    for (const l of ['tree-core', 'cluster', 'wild-dot']) {
+    map.on('click', 'world-core', (e) => cb.onWorldTree?.(e.features[0].properties.token));
+    for (const l of ['tree-core', 'cluster', 'wild-dot', 'world-core']) {
       map.on('mouseenter', l, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; });
     }
     map.on('moveend', scheduleWild);
+    map.on('moveend', scheduleWorld);
 
     // slow breathing glow on registered trees
     let t = 0;
@@ -139,6 +152,7 @@ export function initMap(el, callbacks = {}) {
     // start with the credits folded away; they open on tap
     document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
     cb.onReady?.();
+    scheduleWorld();
     spin();
   });
 
@@ -171,6 +185,7 @@ function pushTrees() {
     type: 'Feature', geometry: { type: 'Point', coordinates: [t.lng, t.lat] }, properties: { id: t.id, rarity: t.rarity },
   }))));
   pushWild();
+  pushWorld();
 }
 
 export function setTrees(trees) { treeData = trees; pushTrees(); }
@@ -179,14 +194,44 @@ function pushWild() {
   const src = map?.getSource('wild');
   if (!src) return;
   const claimed = new Set(treeData.map((t) => t.osmId).filter(Boolean));
+  const regs = [...treeData, ...worldCache.values()];
   const feats = [];
   for (const w of wildCache.values()) {
     if (claimed.has(w.id)) continue;
-    if (treeData.some((t) => Math.abs(t.lat - w.lat) < 1e-4 && distanceM(t.lat, t.lng, w.lat, w.lng) < 5)) continue;
+    if (regs.some((t) => Math.abs(t.lat - w.lat) < 1e-4 && distanceM(t.lat, t.lng, w.lat, w.lng) < 5)) continue;
     feats.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [w.lng, w.lat] }, properties: { id: w.id } });
   }
   src.setData(fc(feats));
 }
+
+function pushWorld() {
+  const src = map?.getSource('world');
+  if (!src) return;
+  const mine = new Set(treeData.map((t) => t.token));
+  src.setData(fc([...worldCache.values()].filter((t) => !mine.has(t.token)).map((t) => ({
+    type: 'Feature', geometry: { type: 'Point', coordinates: [t.lng, t.lat] }, properties: { token: t.token, rarity: t.rarity },
+  }))));
+}
+
+// Registered trees from every steward in view, from the shared registry (if switched on).
+function scheduleWorld() {
+  if (!cb.fetchWorld || !map) return;
+  clearTimeout(worldTimer);
+  worldTimer = setTimeout(async () => {
+    const z = map.getZoom(), b = map.getBounds();
+    const box = z < 3.5 ? [-85, -180, 85, 180] : [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()];
+    if (box[3] - box[1] >= 360) { box[1] = -180; box[3] = 180; }
+    const call = (worldFetch = cb.fetchWorld(...box));
+    try {
+      const found = await call;
+      if (call !== worldFetch) return;
+      for (const t of found) worldCache.set(t.token, t);
+      pushWorld();
+    } catch { /* registry offline: keep what we have */ }
+  }, 600);
+}
+export const refreshWorld = () => scheduleWorld();
+export const forgetWorldTree = (token) => { worldCache.delete(token); pushWorld(); };
 
 async function overpass(query) {
   for (const url of OVERPASS) {

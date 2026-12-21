@@ -370,3 +370,21 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* registry states and the live exchange */
+.mini .m-flag { position: absolute; z-index: 1; left: 8px; top: 32px; font-size: 9.5px; font-weight: 800; letter-spacing: .06em; padding: 3px 7px; border-radius: 999px; background: rgba(40, 28, 0, .78); color: var(--gold); }
+.mini .m-flag.bad { background: rgba(60, 10, 10, .78); color: var(--bad); }
+.dupe-ph { width: 56px; height: 72px; border-radius: 10px; flex: none; background: radial-gradient(circle at 50% 40%, rgba(125, 255, 185, .25), rgba(14, 40, 30, .9)); }
+.world-pulse { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
+.world-pulse div { text-align: center; padding: 12px 6px; border-radius: 16px; background: rgba(14, 40, 30, .6); border: 1px solid var(--line); }
+.world-pulse b { display: block; font-family: var(--display); font-size: 22px; }
+.world-pulse span { color: var(--dim); font-size: 11.5px; }
+.offer { display: flex; flex-direction: column; gap: 8px; }
+.offer .mini { width: 100%; }
+.offer .o-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; color: var(--dim); }
+.offer .o-price { color: var(--gold); font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ledger .amt.neg { color: var(--dim); }
+.price-row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.price-row input { flex: 1; min-height: 50px; border-radius: 14px; border: 1px solid var(--line2); background: rgba(4, 18, 12, .7); color: var(--ink); font: inherit; font-size: 17px; padding: 0 14px; }
+.sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--leaf); box-shadow: 0 0 10px var(--leaf); margin-right: 6px; vertical-align: middle; }
+.sync-dot.off { background: var(--dim); box-shadow: none; }
