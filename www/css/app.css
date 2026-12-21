@@ -388,3 +388,4 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .price-row input { flex: 1; min-height: 50px; border-radius: 14px; border: 1px solid var(--line2); background: rgba(4, 18, 12, .7); color: var(--ink); font: inherit; font-size: 17px; padding: 0 14px; }
 .sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--leaf); box-shadow: 0 0 10px var(--leaf); margin-right: 6px; vertical-align: middle; }
 .sync-dot.off { background: var(--dim); box-shadow: none; }
+.fine a { color: var(--leaf); }

@@ -1,7 +1,7 @@
 // Shared registry client (Supabase RPCs in the `arborium` schema). The app stays fully
 // usable without it: when it's not configured or the network is down, trees live on the device.
 const cfg = window.ARBORIUM || {};
-export const enabled = Boolean(cfg.supabaseUrl && cfg.supabaseKey);
+export const enabled = Boolean(cfg.registry && cfg.supabaseUrl && cfg.supabaseKey);
 
 export class CloudError extends Error {
   constructor(message, { offline = false, code = null } = {}) {

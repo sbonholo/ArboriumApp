@@ -86,7 +86,7 @@ Map data © OpenStreetMap contributors.
 
 ## Shared world registry
 
-Arborium runs on the device by default and switches to the shared registry when `supabaseUrl` and `supabaseKey` are set in `www/js/config.js` (publishable key only).
+Arborium runs on the device by default and switches to the shared registry when `registry: true` is set in `www/js/config.js` (the URL and publishable key are already there). It ships off: turn it on only after the privacy policy covers it.
 
 - Hosted in the shared Supabase project, in its own `arborium` schema (`supabase/migrations/`).
 - Clients never touch the tables. All access goes through `public.arb_*` SECURITY DEFINER functions: join, me, mint, gather, release, world, tree, check_spot, stats, ledger, market, list, unlist, buy.

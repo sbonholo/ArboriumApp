@@ -1,18 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Arborium app icon: Treasure Tree. Full bleed, no baked corners. -->
   <defs>
-    <radialGradient id="g" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#14553c"/><stop offset=".6" stop-color="#082219"/><stop offset="1" stop-color="#030b08"/></radialGradient>
-    <radialGradient id="l" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#d8ffe8"/><stop offset=".45" stop-color="#7dffb9"/><stop offset="1" stop-color="#7dffb9" stop-opacity="0"/></radialGradient>
+    <radialGradient id="bg" gradientUnits="userSpaceOnUse" cx="512" cy="430" r="720">
+      <stop offset="0" stop-color="#113b2a"/><stop offset=".45" stop-color="#0b2018"/><stop offset="1" stop-color="#05100c"/>
+    </radialGradient>
+    <radialGradient id="lobe" cx="36%" cy="22%" r="88%">
+      <stop offset="0" stop-color="#e2fff0"/><stop offset=".42" stop-color="#7dffb9"/><stop offset="1" stop-color="#1fbf7a"/>
+    </radialGradient>
+    <radialGradient id="lobeS" cx="40%" cy="20%" r="92%">
+      <stop offset="0" stop-color="#9dffca"/><stop offset=".5" stop-color="#3ddc96"/><stop offset="1" stop-color="#12905d"/>
+    </radialGradient>
+    <radialGradient id="lobeD" cx="42%" cy="18%" r="95%">
+      <stop offset="0" stop-color="#5fe9a6"/><stop offset=".55" stop-color="#1fbf7a"/><stop offset="1" stop-color="#0b6e47"/>
+    </radialGradient>
+    <linearGradient id="trunk" gradientUnits="userSpaceOnUse" x1="0" y1="660" x2="0" y2="892">
+      <stop offset="0" stop-color="#0f8454"/><stop offset="1" stop-color="#52e8a3"/>
+    </linearGradient>
+    <radialGradient id="heart" cx="50%" cy="45%" r="55%">
+      <stop offset="0" stop-color="#0f4a33"/><stop offset="1" stop-color="#05241a"/>
+    </radialGradient>
+    <radialGradient id="gold" cx="50%" cy="40%" r="60%">
+      <stop offset="0" stop-color="#fffbe6"/><stop offset=".45" stop-color="#ffe9a3"/><stop offset="1" stop-color="#ffd36e"/>
+    </radialGradient>
+    <filter id="blur" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><feGaussianBlur stdDeviation="44"/></filter>
+    <filter id="blurS" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><feGaussianBlur stdDeviation="20"/></filter>
+    <clipPath id="canopy">
+      <circle cx="286" cy="524" r="128"/><circle cx="738" cy="524" r="128"/><circle cx="512" cy="520" r="170"/>
+      <circle cx="356" cy="392" r="156"/><circle cx="668" cy="392" r="156"/><circle cx="512" cy="330" r="196"/>
+    </clipPath>
+    <path id="wood" d="M408 892 C468 862 484 790 482 700 L392 600 L424 572 L496 652 L496 580 L528 580 L528 652 L600 572 L632 600 L542 700 C540 790 556 862 616 892 Z"/>
   </defs>
-  <rect width="512" height="512" fill="url(#g)"/>
-  <g fill="none" stroke="#3d6a55" stroke-linecap="round">
-    <path d="M256 440V300" stroke-width="22"/>
-    <path d="M256 330c-30-34-66-44-96-72M256 318c34-30 62-40 98-78M256 300c-6-40-26-66-30-108M256 300c14-36 30-62 40-104" stroke-width="13"/>
-    <path d="M160 258c-22-10-34-30-50-44M160 258c-4-26 2-44-4-66M354 240c20-12 34-30 52-40M354 240c2-24-4-44 6-64M226 192c-16-18-20-40-36-56M296 196c14-20 16-42 34-58" stroke-width="8"/>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g id="art">
+    <g filter="url(#blur)" opacity=".45" fill="#7dffb9">
+      <circle cx="286" cy="524" r="128"/><circle cx="738" cy="524" r="128"/><circle cx="512" cy="520" r="170"/>
+      <circle cx="356" cy="392" r="156"/><circle cx="668" cy="392" r="156"/><circle cx="512" cy="330" r="196"/>
+    </g>
+    <use xlink:href="#wood" fill="url(#trunk)"/>
+    <circle cx="286" cy="524" r="128" fill="url(#lobeD)"/><circle cx="738" cy="524" r="128" fill="url(#lobeD)"/>
+    <circle cx="512" cy="520" r="170" fill="url(#lobeD)"/>
+    <circle cx="356" cy="392" r="156" fill="url(#lobeS)"/><circle cx="668" cy="392" r="156" fill="url(#lobeS)"/>
+    <circle cx="512" cy="330" r="196" fill="url(#lobe)"/>
+    <g clip-path="url(#canopy)"><use xlink:href="#wood" fill="#06281c" stroke="#06281c" stroke-width="16" stroke-linejoin="round"/></g>
+    <circle cx="512" cy="346" r="126" fill="url(#heart)"/>
+    <circle cx="512" cy="346" r="80" fill="#ffd36e" opacity=".8" filter="url(#blurS)"/>
+    <path d="M512 234 C522 306 552 336 624 346 C552 356 522 386 512 458 C502 386 472 356 400 346 C472 336 502 306 512 234Z" fill="url(#gold)"/>
   </g>
-  <g fill="url(#l)">
-    <circle cx="110" cy="214" r="34"/><circle cx="156" cy="192" r="40"/><circle cx="190" cy="136" r="38"/><circle cx="226" cy="192" r="30"/>
-    <circle cx="256" cy="120" r="46"/><circle cx="296" cy="196" r="30"/><circle cx="330" cy="138" r="40"/><circle cx="360" cy="176" r="38"/>
-    <circle cx="406" cy="200" r="34"/><circle cx="256" cy="250" r="26"/><circle cx="200" cy="246" r="24"/><circle cx="312" cy="250" r="24"/>
-  </g>
-  <circle cx="330" cy="138" r="16" fill="#ffe9a3"/>
 </svg>
