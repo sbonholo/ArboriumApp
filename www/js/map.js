@@ -16,7 +16,7 @@ const C = {
   land: '#0b1c16', water: '#04101b', wood: '#11412d', grass: '#0e2a1e', park: '#124a33',
   sand: '#1d2a20', ice: '#2a4a48', road: '#1b382d', roadMid: '#25493b', roadBig: '#31604d',
   path: '#28503f', rail: '#1c3029', bld: '#12261e', bldLine: '#1d3a2e', border: '#3b7460',
-  label: '#a8dcc3', labelDim: '#6fa58e', halo: '#06120e', waterLabel: '#3f6f86',
+  label: '#cdf3df', labelDim: '#93c7ae', halo: '#06120e', waterLabel: '#5f95ad',
 };
 
 const line = (id, filter, color, width, extra = {}) => ({
@@ -57,7 +57,7 @@ const STYLE = {
     line('road-big', cls('motorway', 'trunk', 'primary'), C.roadBig, zoomW(5, 0.4, 12, 2.6, 19, 36), { minzoom: 5 }),
     { id: 'border', type: 'line', source: 'ofm', 'source-layer': 'boundary', filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]], paint: { 'line-color': C.border, 'line-opacity': 0.55, 'line-width': zoomW(1, 0.5, 8, 1.6) } },
     { id: 'border-state', type: 'line', source: 'ofm', 'source-layer': 'boundary', minzoom: 4, filter: ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]], paint: { 'line-color': C.border, 'line-opacity': 0.25, 'line-dasharray': [2, 2], 'line-width': 0.8 } },
-    { id: 'street-name', type: 'symbol', source: 'ofm', 'source-layer': 'transportation_name', minzoom: 14.5, layout: { 'symbol-placement': 'line', 'text-field': NAME, 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10, 18, 13], 'text-letter-spacing': 0.04 }, paint: { 'text-color': C.labelDim, 'text-halo-color': C.halo, 'text-halo-width': 1.4 } },
+    { id: 'street-name', type: 'symbol', source: 'ofm', 'source-layer': 'transportation_name', minzoom: 14.5, layout: { 'symbol-placement': 'line', 'text-field': NAME, 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 11, 18, 14], 'text-letter-spacing': 0.04 }, paint: { 'text-color': C.labelDim, 'text-halo-color': C.halo, 'text-halo-width': 1.4 } },
     { id: 'water-name', type: 'symbol', source: 'ofm', 'source-layer': 'water_name', filter: ['==', ['geometry-type'], 'Point'], layout: { 'text-field': NAME, 'text-font': ['Noto Sans Italic'], 'text-size': 12, 'text-letter-spacing': 0.18, 'text-max-width': 6 }, paint: { 'text-color': C.waterLabel, 'text-halo-color': C.water, 'text-halo-width': 1 } },
     { id: 'place-small', type: 'symbol', source: 'ofm', 'source-layer': 'place', minzoom: 10, filter: cls('village', 'suburb', 'quarter', 'neighbourhood', 'hamlet'), layout: { 'text-field': NAME, 'text-font': FONT, 'text-size': 11.5, 'text-transform': 'uppercase', 'text-letter-spacing': 0.1, 'text-max-width': 7 }, paint: { 'text-color': C.labelDim, 'text-halo-color': C.halo, 'text-halo-width': 1.4 } },
     { id: 'place-town', type: 'symbol', source: 'ofm', 'source-layer': 'place', minzoom: 6, filter: cls('town'), layout: { 'text-field': NAME, 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 6, 10, 12, 14], 'text-max-width': 7 }, paint: { 'text-color': C.label, 'text-halo-color': C.halo, 'text-halo-width': 1.5 } },
