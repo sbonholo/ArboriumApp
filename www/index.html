@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Arborium</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="css/app.css">
@@ -30,6 +30,7 @@
     <i id="hud-ripe" hidden></i>
   </button>
 </header>
+<button class="pill share-pill" id="share-map" data-share-app><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 7.5 12 3l4.5 4.5M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Share</span></button>
 
 <div id="map-ui">
   <div id="map-hint" hidden></div>
@@ -60,7 +61,8 @@
 <div id="capture" hidden></div>
 
 <div id="splash">
-  <canvas id="splash-tree"></canvas>
+  <img id="splash-logo" src="img/logo.webp" alt="" decoding="async">
+  <button class="pill share-pill" id="share-intro" type="button" data-share-app hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 7.5 12 3l4.5 4.5M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Share</span></button>
   <div class="splash-copy">
     <h1>Arborium</h1>
     <p class="tag">Every tree is a treasure. Go and find yours.</p>
@@ -96,6 +98,7 @@
 
 <script src="vendor/maplibre-gl.js"></script>
 <script src="js/config.js"></script>
+<script src="js/share-kit.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

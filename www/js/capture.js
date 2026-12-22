@@ -8,6 +8,7 @@ import { growTree, hashSeed, burst, chime, buzz } from './fx.js';
 import { $, $$, esc, fmtKg, fmtInt, fmtRate, sleep, toast } from './ui.js';
 import { icon } from './icons.js';
 import { silhouette } from './silhouette.js';
+import { shareTree, SHARE_ICON } from './share.js';
 
 let root, s, opts;
 
@@ -483,8 +484,9 @@ function ceremony({ tree, bonus, xp, firstOfSpecies, levelUp }) {
         ${firstOfSpecies ? `<span class="rw">${icon('tree')}New species</span>` : ''}
       </div>
       <p class="next-step">New Leaves grow on it ${fmtRate(tree.co2Year / 365.25)}. Come back to gather them.</p>
-      <div class="actions">
-        <button class="btn primary wide" data-map>See it on the map</button>
+      <div class="actions two">
+        <button class="btn primary" data-map>See it on the map</button>
+        <button class="btn" data-share>${SHARE_ICON} Share card</button>
         <button class="linkish" data-again>Capture another tree</button>
       </div>
     </div>`;
@@ -502,5 +504,6 @@ function ceremony({ tree, bonus, xp, firstOfSpecies, levelUp }) {
   }, reduce ? 50 : 1650);
   opts.onMinted?.(tree);
   $('[data-map]', el).onclick = () => { close(); opts.onShowOnMap?.(tree); };
+  $('[data-share]', el).onclick = () => shareTree(tree, { firstOfSpecies, levelUp });
   $('[data-again]', el).onclick = () => { if (s.stopGrow) s.stopGrow(); s.fix = null; startGeo(); cameraStep(); };
 }

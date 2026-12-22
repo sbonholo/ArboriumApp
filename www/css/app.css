@@ -85,6 +85,11 @@ h1, h2, h3 { font-family: var(--display); font-weight: 500; margin: 0; letter-sp
 .pill.bump { animation: bump .5s var(--ease); }
 @keyframes bump { 35% { transform: scale(1.14); } }
 
+/* ---------- share ---------- */
+.share-pill { position: fixed; z-index: 30; right: 14px; top: calc(var(--sat) + 60px); height: 44px; }
+body:not([data-view='map']) #share-map { display: none; }
+#share-intro { top: calc(var(--sat) + 12px); }
+
 /* ---------- map ui ---------- */
 #map-ui { position: fixed; z-index: 20; left: 0; right: 0; bottom: calc(var(--nav-h) + var(--sab) + 26px); padding: 0 14px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; pointer-events: none; }
 body:not([data-view='map']) #map-ui { display: none; }
@@ -342,7 +347,7 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .mint.revealed .tcard-wrap { opacity: 1; transform: none; }
 .mint .reward-row, .mint .levelup, .mint .next-step { position: relative; opacity: 0; transform: translateY(10px); transition: opacity .6s .7s, transform .6s .7s var(--ease); }
 .mint.revealed .reward-row, .mint.revealed .levelup, .mint.revealed .next-step { opacity: 1; transform: none; }
-.reward-row { display: flex; justify-content: center; margin: 18px auto 0; width: fit-content; max-width: 100%; border: 1px solid var(--line2); border-radius: 999px; background: rgba(8, 26, 19, .8); overflow: hidden; }
+.reward-row { flex: none; display: flex; justify-content: center; margin: 18px auto 0; width: fit-content; max-width: 100%; border: 1px solid var(--line2); border-radius: 999px; background: rgba(8, 26, 19, .8); overflow: hidden; }
 .reward-row .rw { display: inline-flex; align-items: center; gap: 5px; padding: 9px clamp(8px, 2.9vw, 13px); white-space: nowrap; font-weight: 800; font-size: var(--fs-2); color: var(--leaf); font-variant-numeric: tabular-nums; }
 .reward-row .rw + .rw { border-left: 1px solid var(--line); }
 .reward-row .rw.gold { color: var(--gold); }
@@ -353,6 +358,9 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .linkish { color: var(--dim); font-weight: 700; font-size: var(--fs-2); padding: 12px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line2); }
 .mint .actions { position: relative; width: min(100%, 360px); opacity: 0; transition: opacity .6s 1s; margin-top: auto; }
 .mint.revealed .actions { opacity: 1; }
+.mint .actions .btn { padding: 0 8px; }
+.mint .actions .linkish { grid-column: 1 / -1; }
+@media (max-width: 340px) { .mint .reward-row .ic { display: none; } }
 .mint .growing-text { position: absolute; left: 0; right: 0; top: calc(36% + 130px); text-align: center; font-family: var(--display); font-style: italic; font-size: var(--fs-3); color: var(--dim); transition: opacity .4s; }
 .mint.revealed .growing-text { opacity: 0; }
 
@@ -360,7 +368,11 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 #splash { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 26px calc(var(--sab) + 44px); text-align: center;
   background: radial-gradient(90% 55% at 50% 36%, #0f4230 0%, #06170f 55%, #020806 100%); transition: opacity .8s, visibility 0s .8s; }
 #splash.gone { opacity: 0; visibility: hidden; pointer-events: none; }
-#splash-tree { position: absolute; left: 50%; top: 5%; width: min(92vw, 56vh); height: min(92vw, 56vh); transform: translateX(-50%); }
+#splash-logo { --s: min(80vw, 48vh); position: absolute; left: 50%; top: calc(var(--sat) + 7%); width: var(--s); height: var(--s); margin-left: calc(var(--s) / -2);
+  animation: logo-in 1.6s var(--ease) both, logo-glow 5s 1.6s ease-in-out infinite; }
+@keyframes logo-in { from { opacity: 0; transform: scale(.86); filter: brightness(.6) drop-shadow(0 0 0 rgba(125, 255, 185, 0)); } to { opacity: 1; transform: none; filter: brightness(1) drop-shadow(0 0 28px rgba(125, 255, 185, .18)); } }
+@keyframes logo-glow { 50% { filter: brightness(1.06) drop-shadow(0 0 44px rgba(255, 211, 110, .22)); } 0%, 100% { filter: brightness(1) drop-shadow(0 0 28px rgba(125, 255, 185, .18)); } }
+@media (prefers-reduced-motion: reduce) { #splash-logo { animation: none; } }
 .splash-copy { position: relative; width: min(100%, 380px); }
 #splash h1 { font-size: clamp(54px, 17vw, 84px); font-weight: 400; line-height: .95; letter-spacing: -.03em; background: linear-gradient(180deg, #f2fff8 20%, #7dffb9 100%); -webkit-background-clip: text; background-clip: text; color: transparent; animation: rise 1.2s .3s var(--ease) both; padding-bottom: 6px; }
 #splash .tag { font-family: var(--display); font-style: italic; font-size: var(--fs-3); color: var(--dim); margin: 6px 0 26px; animation: rise 1.2s .6s var(--ease) both; }
@@ -398,6 +410,12 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .sync-dot.off { background: var(--dim); box-shadow: none; }
 .fine a { color: var(--leaf); }
 
+/* ---------- brand mark (profile footer) ---------- */
+.brandmark { display: flex; align-items: center; gap: 14px; margin: 22px 0 6px; }
+.brandmark img { width: 64px; height: 64px; flex: none; filter: drop-shadow(0 0 14px rgba(255, 211, 110, .18)); }
+.brandmark b { display: block; font-family: var(--display); font-weight: 400; font-size: var(--fs-3); line-height: 1.1; color: var(--ink); }
+.brandmark span { font-family: var(--display); font-style: italic; font-size: var(--fs-2); color: var(--dim); }
+
 /* ---------- line icons ---------- */
 .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .sheet-close .ic, .cap-x .ic { width: 18px; height: 18px; }
@@ -417,6 +435,14 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 
 /* ---------- onboarding ---------- */
 #splash.onboarding .tag { display: none; }
+#splash.onboarding #splash-logo { --s: min(66vw, calc(100vh - 650px), 360px); top: calc(var(--sat) + 62px); }
+/* short phones: the medallion stands for the name, and steps aside for the last, tallest slide */
+@media (max-height: 700px) {
+  #splash.onboarding h1 { display: none; }
+  #splash.onboarding #splash-logo { --s: min(56vw, calc(100vh - 480px)); }
+  #splash.asking #splash-logo { visibility: hidden; }
+}
+@media (max-height: 600px) { #splash.asking #share-intro { visibility: hidden; } }
 #splash.onboarding h1 { font-size: clamp(40px, 12vw, 60px); }
 #intro { animation: rise .8s var(--ease) both; }
 .slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 10px -26px 0; outline: none; }

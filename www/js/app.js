@@ -11,6 +11,7 @@ import { growTree, flyTo as sparkTo, burst, chime, buzz, setSound } from './fx.j
 import { $, $$, esc, fmtLeaves, fmtAmount, fmtRate, fmtKg, fmtInt, ago, toast } from './ui.js';
 import { icon, meterHTML, setMeter } from './icons.js';
 import { enabled as registryOn } from './cloud.js';
+import { shareApp, shareTree, SHARE_ICON } from './share.js';
 
 let stopEmptyTree = null;
 let me = null; // last known position
@@ -133,8 +134,9 @@ function openTree(id) {
         <div><small>Leaves on this tree</small>${meterHTML(ripe(t), `data-live-tree="${esc(t.id)}"`)}</div>
         <button class="btn gold" data-gather>Gather</button>
       </div>
-      <div class="actions${EXCHANGE ? ' two' : ''}">
+      <div class="actions two">
         <button class="btn" data-map>Show on map</button>
+        <button class="btn" data-share>${SHARE_ICON} Share card</button>
         ${EXCHANGE ? `<button class="btn" data-sell ${game.cloudOn() && !t.cloud ? 'disabled' : ''}>${t.price ? `Listed · ${fmtLeaves(t.price)}` : 'Trade'}</button>` : ''}
       </div>
       <div data-trade-box></div>
@@ -147,6 +149,7 @@ function openTree(id) {
   sheet.onclick = (e) => { if (e.target === sheet) close(); };
   $('[data-gather]', sheet).onclick = async (e) => { await gather([t.id], e.currentTarget); if (document.body.dataset.view === 'grove') renderGrove(); };
   $('[data-map]', sheet).onclick = () => { close(); show('map'); flyTo(t.lat, t.lng, 18); };
+  $('[data-share]', sheet).onclick = () => shareTree(t);
   if (EXCHANGE) $('[data-sell]', sheet).onclick = () => {
     if (!game.cloudOn()) { close(); show('market'); return; }
     const box = $('[data-trade-box]', sheet);
@@ -352,7 +355,8 @@ function renderMe() {
         ? `<div class="setting"><span><i class="sync-dot${p.syncedAt ? '' : ' off'}"></i>Shared world registry</span><span class="fine">${p.syncedAt ? `synced ${ago(p.syncedAt)}` : 'waiting for a connection'}</span></div>`
         : '<div class="setting"><span>Data lives on <b>this device</b></span><span class="fine">shared registry: off</span></div>'}
     </div>
-    <p class="fine">${game.cloudOn() && !IN_APP ? 'Your Export file holds your steward key: keep it private, it is what proves these trees are yours. ' : ''}Map data © OpenStreetMap contributors, tiles by OpenFreeMap. Place names by Nominatim. Arborium sends a tree's position to these services to draw the map and name the street. <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Privacy policy</a></p>`;
+    <p class="fine">${game.cloudOn() && !IN_APP ? 'Your Export file holds your steward key: keep it private, it is what proves these trees are yours. ' : ''}Map data © OpenStreetMap contributors, tiles by OpenFreeMap. Place names by Nominatim. Arborium sends a tree's position to these services to draw the map and name the street. <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Privacy policy</a></p>
+    <div class="brandmark"><img src="img/logo-192.webp" alt=""><div><b>Arborium</b><span>Every tree is a treasure</span></div></div>`;
   $('[data-sound]', el).onclick = async (e) => {
     const on = e.currentTarget.getAttribute('aria-checked') !== 'true';
     e.currentTarget.setAttribute('aria-checked', on);
@@ -444,7 +448,6 @@ function hint(html, ms = 6000) {
 // ---------- boot ----------
 async function boot() {
   const splash = $('#splash');
-  const stopSplashTree = growTree($('#splash-tree'), (Date.now() / 864e5) | 0, { duration: 2800 });
   const shown = Date.now();
 
   if (!EXCHANGE) {
@@ -457,6 +460,7 @@ async function boot() {
   $('#hud-me').onclick = () => show('me');
   $('#hud-wallet').onclick = () => show('wallet');
   $('#locate').onclick = () => locate();
+  $$('[data-share-app]').forEach((b) => (b.onclick = shareApp));
 
   game.onChange((what) => {
     if (what !== 'sync') return;
@@ -498,7 +502,6 @@ async function boot() {
     setInterval(tick, 1000);
     await new Promise((r) => setTimeout(r, Math.max(0, (fresh ? 0 : 2300) - (Date.now() - shown))));
     splash.classList.add('gone');
-    setTimeout(stopSplashTree, 900);
     if (fresh) {
       locate({ silent: true });
       hint('Tap the glowing button to <b>capture your first tree</b>.', 9000);
@@ -516,10 +519,12 @@ async function boot() {
   const intro = $('#intro'), slides = $('.slides', intro), dots = $$('.dots i', intro), next = $('[data-next]', intro);
   splash.classList.add('onboarding');
   intro.hidden = false;
+  $('#share-intro').hidden = false;
   const at = () => Math.round(slides.scrollLeft / slides.clientWidth);
   slides.addEventListener('scroll', () => {
     const i = at();
     dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    splash.classList.toggle('asking', i === dots.length - 1);
     next.style.visibility = i >= dots.length - 1 ? 'hidden' : '';
   }, { passive: true });
   next.onclick = () => slides.scrollTo({ left: (at() + 1) * slides.clientWidth, behavior: 'smooth' });
