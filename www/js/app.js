@@ -350,6 +350,7 @@ function renderMe() {
     </div>
     <div class="panel">
       <div class="setting"><span>Sounds</span><button class="switch" role="switch" aria-checked="${p.sound !== false}" data-sound aria-label="Sounds"></button></div>
+      <div class="setting"><span>How Arborium works</span><button class="btn small" data-howto>Show me</button></div>
       ${IN_APP ? '' : '<div class="setting"><span>Save a copy of my data</span><button class="btn small" data-export>Export</button></div>'}
       ${game.cloudOn()
         ? `<div class="setting"><span><i class="sync-dot${p.syncedAt ? '' : ' off'}"></i>Shared world registry</span><span class="fine">${p.syncedAt ? `synced ${ago(p.syncedAt)}` : 'waiting for a connection'}</span></div>`
@@ -364,6 +365,7 @@ function renderMe() {
     await game.updateProfile({ sound: on });
     if (on) chime('gather');
   };
+  $('[data-howto]', el).onclick = () => openIntro({ replay: true });
   if (!IN_APP) $('[data-export]', el).onclick = async () => {
     const blob = new Blob([JSON.stringify(await store.exportAll(), null, 2)], { type: 'application/json' });
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'arborium-grove.json' });
@@ -386,7 +388,7 @@ function startCapture() {
 }
 
 // ---------- location ----------
-function locate({ silent = false } = {}) {
+function locate({ silent = false, fresh = false } = {}) {
   if (!navigator.geolocation) { if (!silent) toast('This device has no location service'); return; }
   const fab = $('#locate');
   fab.classList.add('busy');
@@ -400,6 +402,8 @@ function locate({ silent = false } = {}) {
     },
     (err) => {
       fab.classList.remove('busy');
+      // no arrow without a position: say what to do instead
+      if (fresh) hint('<b>Any tree you can see counts</b>: walk up and tap the glowing button.', 9000);
       if (!silent) toast(err.code === 1 ? 'Location is switched off for Arborium' : 'Could not find your position yet');
     },
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
@@ -444,6 +448,32 @@ function hint(html, ms = 6000) {
   clearTimeout(hint.t);
   hint.t = setTimeout(() => { el.hidden = true; }, ms);
 }
+
+// ---------- first-visit tutorial ----------
+// Three steps on the splash screen. New stewards see them once and give their name on the last one;
+// the profile screen opens them again (replay), without the name.
+const introAt = () => { const sl = $('.slides'); return Math.round(sl.scrollLeft / sl.clientWidth); };
+function introGo(i) { const sl = $('.slides'); sl.scrollTo({ left: i * sl.clientWidth, behavior: 'smooth' }); }
+function openIntro({ replay = false } = {}) {
+  const splash = $('#splash'), intro = $('#intro'), slides = $('.slides', intro), dots = $$('.dots i', intro), next = $('[data-next]', intro);
+  splash.classList.toggle('replay', replay);
+  splash.classList.add('onboarding');
+  splash.classList.remove('gone', 'asking');
+  intro.hidden = false;
+  $('#share-intro').hidden = replay;
+  $('#intro-done').hidden = !replay;
+  $('#intro-done').onclick = closeIntro;
+  slides.onscroll = () => {
+    const i = introAt();
+    dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    splash.classList.toggle('asking', !replay && i === dots.length - 1);
+    next.style.visibility = i >= dots.length - 1 ? 'hidden' : '';
+  };
+  slides.scrollLeft = 0;
+  slides.onscroll();
+  next.onclick = () => introGo(introAt() + 1);
+}
+function closeIntro() { $('#splash').classList.add('gone'); }
 
 // ---------- boot ----------
 async function boot() {
@@ -503,8 +533,7 @@ async function boot() {
     await new Promise((r) => setTimeout(r, Math.max(0, (fresh ? 0 : 2300) - (Date.now() - shown))));
     splash.classList.add('gone');
     if (fresh) {
-      locate({ silent: true });
-      hint('Tap the glowing button to <b>capture your first tree</b>.', 9000);
+      locate({ silent: true, fresh: true });
     } else {
       try {
         const perm = await navigator.permissions?.query({ name: 'geolocation' });
@@ -516,18 +545,7 @@ async function boot() {
 
   if (state.profile) return enter({ fresh: false });
   const form = $('#onboard');
-  const intro = $('#intro'), slides = $('.slides', intro), dots = $$('.dots i', intro), next = $('[data-next]', intro);
-  splash.classList.add('onboarding');
-  intro.hidden = false;
-  $('#share-intro').hidden = false;
-  const at = () => Math.round(slides.scrollLeft / slides.clientWidth);
-  slides.addEventListener('scroll', () => {
-    const i = at();
-    dots.forEach((d, k) => d.classList.toggle('on', k === i));
-    splash.classList.toggle('asking', i === dots.length - 1);
-    next.style.visibility = i >= dots.length - 1 ? 'hidden' : '';
-  }, { passive: true });
-  next.onclick = () => slides.scrollTo({ left: (at() + 1) * slides.clientWidth, behavior: 'smooth' });
+  openIntro();
   form.onsubmit = async (e) => {
     e.preventDefault();
     const name = $('#steward-name').value.trim();
@@ -544,10 +562,16 @@ async function boot() {
 // Returns false when there is nothing to close, so the app can go to the background.
 window.arboriumBack = () => {
   const cap = $('#capture');
-  if (cap && !cap.hidden) { $('[data-x]', cap)?.click(); return true; }
+  // the new card has no close button: Back shows the tree on the map
+  if (cap && !cap.hidden) { ($('[data-x]', cap) || $('[data-map]', cap))?.click(); return true; }
   const sheet = $('#sheet');
   if (sheet && !sheet.hidden) { $('.sheet-close', sheet)?.click(); return true; }
-  if (!$('#splash')?.classList.contains('gone')) return false;
+  const splash = $('#splash');
+  if (!splash?.classList.contains('gone')) {
+    if (splash.classList.contains('replay')) { closeIntro(); return true; }
+    if (splash.classList.contains('onboarding') && introAt() > 0) { introGo(introAt() - 1); return true; }
+    return false;
+  }
   if (document.body.dataset.view !== 'map') { show('map'); return true; }
   return false;
 };

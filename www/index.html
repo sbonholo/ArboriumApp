@@ -67,28 +67,26 @@
     <h1>Arborium</h1>
     <p class="tag">Every tree is a treasure. Go and find yours.</p>
     <div id="intro" hidden>
-      <div class="slides" tabindex="0" aria-label="How Arborium works">
-        <section class="slide"><svg class="ic big" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5a2 2 0 0 1 2-2h2.2L9.3 4h5.4l1.6 2.5h2.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.6"/></svg>
-          <h2>Catch a real tree</h2><p>Photograph any tree on your street. Arborium names the species and estimates its size.</p></section>
-        <section class="slide"><svg class="ic big" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M12 8.2l1.3 2.5 2.5 1.3-2.5 1.3-1.3 2.5-1.3-2.5L8.2 12l2.5-1.3Z"/></svg>
-          <h2>Every tree is one of a kind</h2><p>Each tree gets its own card and token, and you become its steward.</p></section>
-        <section class="slide"><svg class="ic big" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4C10 4 4 9 4 16c0 1.5.3 2.8.8 4C6 14 10 10 16 8c-4 3-7 7-8.5 12.5.9.3 2.1.5 3.5.5 7 0 9-7 9-17Z"/></svg>
-          <h2>Watch it grow Leaves</h2><p>Your trees pull CO₂ from the air. Every kilogram becomes one Leaf for you to gather.</p></section>
-        <section class="slide last">
-          <h2>Two quick asks</h2>
-          <ul class="asks">
-            <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5a2 2 0 0 1 2-2h2.2L9.3 4h5.4l1.6 2.5h2.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.6"/></svg><span><b>Camera</b> to photograph each tree you find.</span></li>
-            <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/></svg><span><b>Location</b> to place it on the map and stop you registering the same tree twice.</span></li>
-          </ul>
+      <!-- The first-visit tutorial: three steps, just the basics. The reasons for location and camera stay here, before the system asks. -->
+      <div class="slides" tabindex="0" aria-label="How Arborium works, in three steps">
+        <section class="slide"><svg class="ic big" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 16l3-2.4M8 21h8M12 15.5c-3.6 0-6-2.4-6-5.8C6 6.2 8.5 3 12 3s6 3.2 6 6.7c0 3.4-2.4 5.8-6 5.8Z"/></svg>
+          <h2>Find a real tree</h2><p>Walk up to any tree. The arrow on the map points to the nearest one.</p>
+          <div class="ask"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.4"/></svg><span>Arborium will ask for your <b>location</b>: it puts the tree on the map, so nobody registers it twice.</span></div></section>
+        <section class="slide"><span class="cap-demo" aria-hidden="true"><i></i><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M12 17.5v-4m0 0c-2.3 0-3.8-1.4-3.8-3.4C8.2 8 9.8 6.5 12 6.5s3.8 1.5 3.8 3.6c0 2-1.5 3.4-3.8 3.4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <h2>Take its photo</h2><p>Tap the glowing button and fit the whole tree in the frame. You get its Tree Card.</p>
+          <div class="ask"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5a2 2 0 0 1 2-2h2.2L9.3 4h5.4l1.6 2.5h2.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.6"/></svg><span>Arborium will ask for the <b>camera</b>: it photographs the trees you find.</span></div></section>
+        <section class="slide last"><svg class="ic big" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4C10 4 4 9 4 16c0 1.5.3 2.8.8 4C6 14 10 10 16 8c-4 3-7 7-8.5 12.5.9.3 2.1.5 3.5.5 7 0 9-7 9-17Z"/></svg>
+          <h2>Come back for Leaves</h2><p>Your tree grows one for every kilogram of CO₂. Tap Gather to collect them.</p>
           <form id="onboard">
             <label for="steward-name">What should the forest call you?</label>
             <input id="steward-name" maxlength="24" autocomplete="nickname" placeholder="Your steward name" required>
             <button class="btn primary" type="submit">Enter the forest</button>
             <p class="fine">Leaves are play credits based on estimates. They are not certified carbon credits and have no money value.</p>
           </form>
+          <button class="btn primary" id="intro-done" type="button" hidden>Got it</button>
         </section>
       </div>
-      <div class="intro-nav"><div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div><button class="btn" type="button" data-next>Next</button></div>
+      <div class="intro-nav"><div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div><button class="btn" type="button" data-next>Next</button></div>
     </div>
   </div>
 </div>

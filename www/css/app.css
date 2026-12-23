@@ -366,8 +366,8 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 
 /* ---------- splash ---------- */
 #splash { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 26px calc(var(--sab) + 44px); text-align: center;
-  background: radial-gradient(90% 55% at 50% 36%, #0f4230 0%, #06170f 55%, #020806 100%); transition: opacity .8s, visibility 0s .8s; }
-#splash.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+  background: radial-gradient(90% 55% at 50% 36%, #0f4230 0%, #06170f 55%, #020806 100%); transition: opacity .3s; }
+#splash.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .8s, visibility 0s .8s; }
 #splash-logo { --s: min(80vw, 48vh); position: absolute; left: 50%; top: calc(var(--sat) + 7%); width: var(--s); height: var(--s); margin-left: calc(var(--s) / -2);
   animation: logo-in 1.6s var(--ease) both, logo-glow 5s 1.6s ease-in-out infinite; }
 @keyframes logo-in { from { opacity: 0; transform: scale(.86); filter: brightness(.6) drop-shadow(0 0 0 rgba(125, 255, 185, 0)); } to { opacity: 1; transform: none; filter: brightness(1) drop-shadow(0 0 28px rgba(125, 255, 185, .18)); } }
@@ -452,10 +452,17 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 .slide p { color: var(--dim); margin: 0; max-width: 320px; }
 .slide .ic.big { width: 44px; height: 44px; color: var(--leaf); stroke-width: 1.4; margin-bottom: 4px; filter: drop-shadow(0 0 12px rgba(125, 255, 185, .45)); }
 .slide.last { gap: 12px; }
-.asks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; text-align: left; width: 100%; }
-.asks li { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 14px; background: rgba(14, 40, 30, .6); border: 1px solid var(--line); font-size: var(--fs-2); color: var(--dim); }
-.asks li b { color: var(--ink); }
-.asks .ic { color: var(--leaf); width: 22px; height: 22px; }
+.ask { display: flex; gap: 12px; align-items: center; margin-top: 8px; padding: 10px 14px; border-radius: 14px; text-align: left; width: 100%; background: rgba(14, 40, 30, .6); border: 1px solid var(--line); font-size: var(--fs-2); color: var(--dim); }
+.ask b { color: var(--ink); }
+.ask .ic { color: var(--leaf); width: 22px; height: 22px; }
+/* step 2 shows the very button to look for on the map */
+.cap-demo { position: relative; width: 62px; height: 62px; margin: 10px 0 8px; border-radius: 50%; display: grid; place-items: center; color: #052016; background: radial-gradient(circle at 35% 28%, #e9fff3, #7dffb9 42%, #1fbf7a 100%); box-shadow: 0 0 34px 6px rgba(125, 255, 185, .45); }
+.cap-demo svg { width: 30px; height: 30px; }
+.cap-demo i { position: absolute; inset: -8px; border-radius: 50%; border: 1.5px solid rgba(125, 255, 185, .55); animation: ring 2.6s ease-out infinite; }
+#onboard { width: 100%; }
+/* opened again from the profile: no name to ask for */
+#splash.replay #onboard { display: none; }
+#intro-done { width: 100%; margin-top: 8px; }
 .intro-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; min-height: 50px; }
 .dots { display: flex; gap: 7px; }
 .dots i { width: 7px; height: 7px; border-radius: 999px; background: var(--line2); transition: width .3s var(--ease), background .3s; }
