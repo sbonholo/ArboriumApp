@@ -1,12 +1,12 @@
 # Checks the public records behind the store pictures. Free, nothing published.
 name: Facts
 on:
-  push: { branches: [tree-ai], paths: ["tools/facts/check.mjs", ".github/workflows/facts.yml"] }
+  push: { branches: [tree-ai], paths: ["tools/facts/*.mjs", ".github/workflows/facts.yml"] }
 permissions: { contents: read }
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - run: node tools/facts/check.mjs
+      - run: node tools/facts/trees.mjs
