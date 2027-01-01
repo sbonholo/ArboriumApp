@@ -133,7 +133,7 @@ body[data-view='grove'] #view-grove, body[data-view='market'] #view-market, body
 .view h2 { font-size: var(--fs-4); line-height: 1.05; }
 .name-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .name-row h2 { min-width: 0; overflow-wrap: anywhere; }
-.name-row .btn { flex: none; min-height: 44px; }
+.name-row .btn.small { flex: none; min-height: 44px; }
 .name-row .ic { width: 16px; height: 16px; color: var(--leaf); }
 #rename { display: grid; gap: 12px; }
 #rename label { color: var(--dim); font-weight: 600; }
