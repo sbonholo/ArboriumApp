@@ -49,7 +49,7 @@ export function cardHTML(t) {
           <canvas></canvas>
           <div class="back-title">Spirit of ${esc(t.token)}</div>
           <dl>
-            <dt>CO₂ in its wood</dt><dd>about ${fmtKg(t.co2Stored)}</dd>
+            <dt>CO₂ in wood</dt><dd>about ${fmtKg(t.co2Stored)}</dd>
             <dt>Trunk</dt><dd>about ${fmtInt(t.dbh)} cm across</dd>
             ${sizedBy(t) ? `<dt>Size by</dt><dd>${sizedBy(t)}</dd>` : ''}
             <dt>Where</dt><dd>${esc(t.place || fmtCoords(t.lat, t.lng))}</dd>
@@ -57,7 +57,7 @@ export function cardHTML(t) {
             <dt>Identified by</dt><dd>${namedBy(t)}</dd>
             <dt>Registered</dt><dd>${fmtDate(t.mintedAt)}</dd>
             <dt>Steward</dt><dd>${esc(t.ownerName)}</dd>
-            ${t.photoHash ? `<dt>Photo fingerprint</dt><dd>${esc(t.photoHash.slice(0, 10))}…${esc(t.photoHash.slice(-6))}</dd>` : ''}
+            ${t.photoHash ? `<dt>Photo ID</dt><dd>${esc(t.photoHash.slice(0, 10))}…${esc(t.photoHash.slice(-6))}</dd>` : ''}
             ${cloudOn() || t.cloud ? `<dt>Registry</dt><dd>${t.conflict ? 'Not registered: another tree holds this spot' : t.cloud ? 'Shared world registry' : 'Waiting to sync'}</dd>` : ''}
           </dl>
         </div>

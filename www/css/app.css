@@ -240,7 +240,7 @@ body[data-view='grove'] #view-grove, body[data-view='market'] #view-market, body
 .tcard-back { transform: rotateY(180deg); padding: 16px; display: flex; flex-direction: column; background: radial-gradient(120% 80% at 50% 0%, #103a29, #071a13 70%); }
 .tcard-back canvas { width: 100%; flex: 1 1 0; min-height: 0; }
 .tcard-back .back-title { font-family: var(--display); font-size: var(--fs-3); text-align: center; margin: 2px 0 8px; color: var(--rc); }
-.tcard-back dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: var(--fs-1); }
+.tcard-back dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; font-size: var(--fs-1); }
 .tcard-back dt { color: var(--faint); }
 .tcard-back dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcard-wrap { container-type: inline-size; width: min(100%, 360px); margin: 0 auto; }
