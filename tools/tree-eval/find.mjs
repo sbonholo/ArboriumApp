@@ -14,12 +14,13 @@ const bySpecies = {}; for (const s of sized) (bySpecies[s.sci] ||= []).push(s);
 console.log(`WIKIDATA ${rows.length} rows, ${sized.length} trees with photo, species, height and girth; ${Object.keys(bySpecies).length} species`);
 console.log('SPECIES ' + Object.entries(bySpecies).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => `${k}:${v.length}`).join(', '));
 console.log('GIRTH ' + [20, 40, 60, 80, 100, 150, 200].map((m) => `<${m}cm:${sized.filter((s) => s.dbh < m).length}`).join(' '));
-// a spread: the smallest trunks first, at most three per species
-const pick = []; for (const v of Object.values(bySpecies)) pick.push(...v.sort((a, b) => a.dbh - b.dbh).slice(0, 3)); pick.sort((a, b) => a.dbh - b.dbh); const list = pick.slice(0, 90);
+// Big trees: one per species, believable proportions, picked by a fixed shuffle. (A first run took the smallest trunks.)
+const mix = (t) => [...t].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+const list = Object.values(bySpecies).flatMap((v) => v.filter((s) => s.dbh >= 85 && s.dbh <= 200 && s.h / (s.dbh / 100) < 45 && / /.test(s.sci)).sort((a, b) => mix(a.item) - mix(b.item)).slice(0, 1)).sort((a, b) => mix(a.item) - mix(b.item)).slice(0, 30);
 
 // 2. Everyday trees without a size: whole-tree photos from Commons, by the species named in the file title.
 const COMMON = ['Platanus × hispanica', 'Acer platanoides', 'Betula pendula', 'Ginkgo biloba', 'Liquidambar styraciflua', 'Magnolia grandiflora', 'Lagerstroemia indica', 'Quercus virginiana', 'Pinus pinea', 'Cedrus libani', 'Picea abies', 'Taxodium distichum', 'Cupressus sempervirens', 'Washingtonia robusta', 'Phoenix canariensis', 'Cocos nucifera', 'Syagrus romanzoffiana', 'Delonix regia', 'Jacaranda mimosifolia', 'Handroanthus impetiginosus', 'Mangifera indica', 'Ficus benjamina', 'Terminalia catappa', 'Eucalyptus globulus', 'Olea europaea', 'Salix babylonica', 'Aesculus hippocastanum', 'Robinia pseudoacacia', 'Araucaria angustifolia', 'Cassia fistula', 'Prunus serrulata', 'Tilia cordata'];
-for (const sci of COMMON) {
+if (process.env.EVERYDAY) for (const sci of COMMON) {
   const p = new URLSearchParams({ action: 'query', format: 'json', generator: 'search', gsrsearch: `intitle:"${sci.replace('× ', '')}" filetype:bitmap`, gsrnamespace: '6', gsrlimit: '40', prop: 'imageinfo', iiprop: 'size|extmetadata' });
   const j = await (await get('https://commons.wikimedia.org/w/api.php?' + p))?.json().catch(() => null); let n = 0;
   for (const g of Object.values(j?.query?.pages ?? {}).sort((a, b) => a.index - b.index)) { const i = g.imageinfo?.[0]; if (!i || n >= 3 || !/\.jpe?g$/i.test(g.title) || Math.min(i.width, i.height) < 700 || /leaf|leaves|bark|flower|fruit|seed|cone|bud|herbar|illustr|plate|specimen|blatt|blüte|frucht|rinde|flor|folha|fruto|feuille|wood|trunk|bonsai|seedling|MHNT|bloem|hoja|stamm/i.test(g.title)) continue; n++; list.push({ sci, file: g.title.replace(/^File:/, '') }); }

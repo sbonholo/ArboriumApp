@@ -204,6 +204,9 @@ export async function updateProfile(patch) {
   emit('profile');
 }
 
+// Reading photos with AI: null until the person is asked, then their answer.
+export const aiPhotos = () => state.profile?.aiPhotos ?? null;
+
 export function level(xp = state.profile?.xp || 0) {
   let i = 0;
   while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1].xp) i++;

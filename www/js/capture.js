@@ -1,7 +1,7 @@
 // Capture flow: camera → position lock → registry and world-map checks → field notes → mint.
 import { speciesById, matchSpecies, searchSpecies, TYPE_LABEL } from './species.js';
 import { estimate, HUG, RARITY } from './carbon.js';
-import { state, RULES, nearbyTrees, treesAround, mint, sha256Hex, MintRefused } from './game.js';
+import { state, RULES, nearbyTrees, treesAround, mint, sha256Hex, MintRefused, aiPhotos, updateProfile } from './game.js';
 import { wildNear, placeName } from './map.js';
 import { cardHTML, bindCard } from './card.js';
 import { growTree, hashSeed, burst, chime, buzz } from './fx.js';
@@ -11,6 +11,8 @@ import { silhouette } from './silhouette.js';
 import { shareTree, SHARE_ICON } from './share.js';
 
 let root, s, opts;
+const IDENTIFY_URL = window.ARBORIUM?.identifyUrl;
+const READ_MS = 10000; // longest wait for a reading, counted from the photo
 
 const heightWord = (h) => {
   if (h < 2.5) return 'about as tall as you';
@@ -152,23 +154,42 @@ async function takeFrom(src) {
   s.photoHash = await sha256Hex(s.photo);
   if (s.stillUrl) URL.revokeObjectURL(s.stillUrl);
   s.stillUrl = URL.createObjectURL(s.photo);
+  s.reading = null;
   stopCamera();
-  scanStep();
+  if (IDENTIFY_URL && aiPhotos() === null) askStep(); else scanStep();
+}
+
+// ---------- permission to read photos ----------
+// Asked once, before any photo leaves the device. The You tab changes the answer.
+function askStep() {
+  root.innerHTML = `
+    <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
+    <div class="cam"><img class="still" src="${s.stillUrl}" alt=""><div class="scan-veil"></div>
+      <div class="cam-msg"><h3>Shall we name your tree?</h3>
+      <p>Arborium can name the tree and estimate its size from your photo. To do that, it sends your tree photos to our server and to Anthropic, whose AI reads them.</p>
+      <p>We don’t keep the photos, and your name and location are not sent.</p>
+      <button class="btn primary" data-yes>Yes, read my tree photos</button>
+      <button class="btn" data-no>No, I’ll fill it in myself</button>
+      <p class="fine">You can change this on the You tab. <a href="${esc(window.ARBORIUM?.privacyUrl || 'privacy.html')}" target="_blank" rel="noopener">Privacy policy</a></p></div>
+    </div>`;
+  $('[data-x]', root).onclick = close;
+  const answer = async (yes) => { await updateProfile({ aiPhotos: yes }).catch(console.error); if (!root.hidden) scanStep(); };
+  $('[data-yes]', root).onclick = () => answer(true);
+  $('[data-no]', root).onclick = () => answer(false);
 }
 
 // ---------- scan ----------
-async function identify(image, lat, lng) {
-  const url = window.ARBORIUM?.identifyUrl;
-  if (!url) return null;
+// Sends the photo and nothing else. Null when there is no signal, no answer in time, or no permission.
+async function identify(image) {
+  if (!IDENTIFY_URL || aiPhotos() !== true || navigator.onLine === false) return null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), READ_MS);
   try {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 30000);
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, lat, lng }), signal: ctl.signal });
-    clearTimeout(timer);
+    const res = await fetch(IDENTIFY_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image }), signal: ctl.signal });
     if (!res.ok) return null;
     const j = await res.json();
     return typeof j === 'object' && j ? j : null;
-  } catch { return null; }
+  } catch { return null; } finally { clearTimeout(timer); }
 }
 
 const num = (v, lo, hi) => { const n = parseFloat(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
@@ -208,6 +229,8 @@ async function scanStep() {
   };
   const started = Date.now();
   const alive = () => !root.hidden && logEl.isConnected;
+  const asking = IDENTIFY_URL && aiPhotos() === true;
+  if (asking) s.reading ||= identify(s.aiImage); // starts now, while the position and the map are checked
 
   const l1 = log('Locking your position…');
   const fix = await waitFix(12000);
@@ -237,11 +260,12 @@ async function scanStep() {
   else l3.ok('No tree is registered on this spot');
 
   s.ai = null;
-  if (window.ARBORIUM?.identifyUrl) {
+  if (asking) {
     const l4 = log('Reading bark, leaves and crown…');
-    s.ai = await identify(s.aiImage, s.lat, s.lng);
+    s.ai = await s.reading;
     if (!alive()) return;
-    if (s.ai?.common) l4.ok(`It looks like a ${s.ai.common}`); else l4.warn('Could not identify it: you can tell us');
+    if (s.ai?.common) l4.ok(`Best guess: ${s.ai.common}`);
+    else l4.warn(s.ai?.isTree === false ? 'No tree found in this photo' : 'No guess this time: you can tell us');
   }
 
   await sleep(Math.max(0, 2300 - (Date.now() - started)));
@@ -313,6 +337,9 @@ function prefill() {
   s.customName = null;
   if (ai?.common || ai?.scientific) {
     sp = matchSpecies(ai.scientific, ai.common);
+    const sure = num(ai.confidence, 0, 1) >= 0.6, exact = /^\S+ \S/.test(ai.scientific || '') && ai.common;
+    // the table groups many species (Oak): keep the exact name (English oak) when the reading is fairly sure
+    if (sp && sure && exact && ai.scientific.toLowerCase() !== sp.s.toLowerCase()) s.customName = { common: String(ai.common).slice(0, 40), sci: String(ai.scientific).slice(0, 60) };
     s.idSource = 'ai';
     s.confidence = num(ai.confidence, 0, 1);
     if (!sp) {
@@ -329,6 +356,7 @@ function prefill() {
   s.dbh = num(ai?.dbhCm, 2, 900) ?? w?.dbh ?? 30;
   s.height = num(ai?.heightM, 1, 115) ?? w?.height ?? 8;
   s.sizeTouched = !!(ai?.dbhCm || w?.dbh);
+  s.sizeGuessed = !!(ai?.dbhCm || ai?.heightM);
   s.health = typeof ai?.health === 'string' ? ai.health.slice(0, 80) : '';
 }
 
@@ -337,7 +365,7 @@ function notesStep() {
   const name = s.customName?.common || sp.c;
   const sci = s.customName?.sci || sp.s;
   const srcLine = s.idSource === 'ai'
-    ? `<div class="src">Identified by <b>Arborium AI</b>${s.confidence != null ? ` · ${Math.round(s.confidence * 100)}% sure` : ''}. Tap to correct it.</div>`
+    ? `<div class="src"><b>${s.confidence != null && s.confidence < 0.5 ? 'A rough guess' : 'Best guess'}</b> from your photo. Tap to correct it.</div>`
     : s.idSource === 'map' ? '<div class="src">From the <b>OpenStreetMap</b> record of this tree. Tap to correct it.</div>'
     : s.speciesChosen ? '' : '<div class="src">Not sure? Leave it: you can still register the tree.</div>';
   const weak = s.accuracy > RULES.weakAccuracyM && !s.osmId;
@@ -348,7 +376,7 @@ function notesStep() {
     <div class="cap-scroll">
       <div class="notes-head">
         <img src="${s.stillUrl}" alt="Your photo">
-        <div><div class="eyebrow">Field notes</div><h3>Tell us about your tree</h3><p>${esc(s.place || 'Position locked')}</p></div>
+        <div><div class="eyebrow">Field notes</div><h3>${s.ai?.common || s.sizeGuessed ? 'Does this look right?' : 'Tell us about your tree'}</h3><p>${esc(s.place || 'Position locked')}</p></div>
       </div>
       ${notTree ? `<div class="note-warn">${icon('warn')} Arborium could not see a tree in this photo. <button class="btn small" data-retake>Retake</button></div>` : ''}
       ${weak ? `<div class="note-warn">${icon('warn')} Your position is only accurate to about ${s.accuracy < 1000 ? fmtInt(s.accuracy) + ' m' : fmtInt(s.accuracy / 1000) + ' km'}. The tree may land in the wrong place on the map.</div>` : ''}
@@ -365,6 +393,7 @@ function notesStep() {
       <div class="field">
         <div class="lbl">Height <em data-h-out></em></div>
         <input type="range" min="1" max="${maxH}" step="0.5" value="${s.height}" data-h aria-label="Height in metres">
+        ${s.sizeGuessed ? '<div class="src"><b>Estimated</b> from your photo. Slide either one to correct it.</div>' : ''}
       </div>
       <div class="field">
         <div class="lbl">Estimated carbon capture</div>

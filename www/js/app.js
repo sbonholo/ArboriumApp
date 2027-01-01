@@ -17,6 +17,7 @@ let stopEmptyTree = null;
 let me = null; // last known position
 const EXCHANGE = window.ARBORIUM?.exchange !== false;
 const IN_APP = window.ARBORIUM?.app === true;
+const READS_PHOTOS = Boolean(window.ARBORIUM?.identifyUrl);
 const PRIVACY_URL = window.ARBORIUM?.privacyUrl || 'privacy.html';
 
 // ---------- navigation ----------
@@ -350,6 +351,7 @@ function renderMe() {
     </div>
     <div class="panel">
       <div class="setting"><span>Sounds</span><button class="switch" role="switch" aria-checked="${p.sound !== false}" data-sound aria-label="Sounds"></button></div>
+      ${READS_PHOTOS ? `<div class="setting"><span>Name trees from my photos</span><button class="switch" role="switch" aria-checked="${p.aiPhotos === true}" data-ai aria-label="Name trees from my photos"></button></div>` : ''}
       <div class="setting"><span>How Arborium works</span><button class="btn small" data-howto>Show me</button></div>
       ${IN_APP ? '' : '<div class="setting"><span>Save a copy of my data</span><button class="btn small" data-export>Export</button></div>'}
       ${game.cloudOn()
@@ -365,6 +367,11 @@ function renderMe() {
     setSound(on);
     await game.updateProfile({ sound: on });
     if (on) chime('gather');
+  };
+  if (READS_PHOTOS) $('[data-ai]', el).onclick = async (e) => {
+    const on = e.currentTarget.getAttribute('aria-checked') !== 'true';
+    e.currentTarget.setAttribute('aria-checked', on);
+    await game.updateProfile({ aiPhotos: on });
   };
   $('[data-howto]', el).onclick = () => openIntro({ replay: true });
   if (!IN_APP) $('[data-export]', el).onclick = async () => {
