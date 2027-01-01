@@ -314,7 +314,7 @@ async function renderWallet() {
     <div class="eyebrow">Your Leaves</div>
     <div class="panel balance">
       <div class="amount">${fmtLeaves(p.balance)}</div>
-      <div class="unit">1 Leaf = 1 kg of CO₂ your trees are estimated to have captured</div>
+      <div class="unit">1 Leaf grown on a tree = about 1 kg of CO₂ it is estimated to have captured. Finding a tree adds bonus Leaves.</div>
     </div>
     <div class="panel growing">
       <div><small>Growing on your trees right now</small>${meterHTML(ripeAll(), 'data-live="ripe-all"')}<small>${fmtRate(ratePerDay())}</small></div>

@@ -140,7 +140,7 @@ body[data-view='grove'] #view-grove, body[data-view='market'] #view-market, body
 #rename .fine { margin: 0; }
 #rename input::selection { background: var(--leaf); color: #04261a; }
 .name-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.view .sub { color: var(--dim); margin: 6px 0 20px; }
+.view .sub { color: var(--dim); margin: 6px auto 20px; }
 .eyebrow { font-size: var(--fs-1); font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--leaf); margin-bottom: 6px; }
 
 .panel { background: rgba(14, 40, 30, .6); border: 1px solid var(--line); border-radius: 22px; padding: 18px; margin-bottom: 14px; }
