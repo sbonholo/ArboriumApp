@@ -4,7 +4,8 @@
 import { RARITY } from './carbon.js';
 import { photoUrl } from './card.js';
 import { sigilSVG } from './fx.js';
-import { fmtKg, fmtInt, toast } from './ui.js';
+import { fmtEst, fmtAge, fmtInt, toast } from './ui.js';
+import { sized } from './game.js';
 
 const Kit = window.ShareKit;
 Kit.init({ title: 'Arborium', url: 'https://sbonholo.github.io/ArboriumApp/get/arborium/', lang: 'en', toast, family: 'Manrope, system-ui, sans-serif' });
@@ -40,7 +41,7 @@ async function cardPicture(t) {
   const r = RARITY[t.rarity];
   const [photo, sigil] = await Promise.all([
     photoUrl(t).then(loadImage),
-    loadImage(`data:image/svg+xml,${encodeURIComponent(sigilSVG(t.token, Math.sqrt(t.age) * 2.2, r.color).replace('<svg ', '<svg width="480" height="480" '))}`),
+    loadImage(`data:image/svg+xml,${encodeURIComponent(sigilSVG(t.token, Math.sqrt(t.age || 30) * 2.2, r.color).replace('<svg ', '<svg width="480" height="480" '))}`),
     ...['500 80px Fraunces', 'italic 400 40px Fraunces', '800 30px Manrope'].map((f) => document.fonts.load(f)),
   ]);
   return Kit.card({
@@ -86,7 +87,7 @@ async function cardPicture(t) {
       if ('letterSpacing' in g) g.letterSpacing = '0px';
 
       const base = y + h - pad;
-      [[`~${fmtKg(t.co2Year)}`, 'CO₂ A YEAR'], [`~${fmtInt(t.height)} m`, 'TALL'], [`~${fmtInt(t.age)}`, 'YEARS OLD']].forEach(([v, k], i) => {
+      (sized(t) ? [[fmtEst(t.co2Year), 'CO₂ A YEAR'], [`~${fmtInt(t.height)} m`, 'TALL'], t.age ? [fmtAge(t.age), 'YEARS OLD'] : [fmtEst(t.co2Stored), 'CO₂ HELD']] : []).forEach(([v, k], i) => {
         const sx = x + pad + i * ((w - pad * 2) / 3);
         g.fillStyle = '#eafff4';
         g.font = '800 40px Manrope, sans-serif';

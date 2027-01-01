@@ -231,6 +231,8 @@ body[data-view='grove'] #view-grove, body[data-view='market'] #view-market, body
 .tcard-sci { font-family: var(--display); font-style: italic; color: var(--dim); font-size: var(--fs-2); margin-top: 4px; }
 .tcard-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .14); }
 .tcard-stats b { display: block; font-size: var(--fs-2); font-weight: 800; font-variant-numeric: tabular-nums; }
+.tcard-stats.none { display: block; color: var(--dim); font-size: var(--fs-2); font-weight: 600; }
+.size-ask .lbl { font-size: var(--fs-1); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--leaf); margin: 12px 0 8px; }
 .tcard-est { margin-top: 6px; font-size: var(--fs-1); color: var(--dim); }
 .tcard-stats span { font-size: var(--fs-1); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .tcard-foil { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; opacity: var(--foil);

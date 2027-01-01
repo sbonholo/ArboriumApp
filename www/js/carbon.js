@@ -1,44 +1,30 @@
-// Carbon model. Everything here is an estimate from a photo-grade measurement,
-// so results are shown as estimates and Leaves are play credits, not certified offsets.
+// Carbon model. Everything here is an estimate, shown as one. Leaves are play credits, not certified offsets.
+// Every figure has a published source: see SOURCES.md.
 //
-// 1. Above-ground dry biomass: Chave et al. 2014 general equation
-//      AGB(kg) = 0.0673 × (ρ · D² · H)^0.976      ρ g/cm³, D trunk diameter cm, H height m
-// 2. Street and garden trees grow in the open and carry less wood than forest trees
-//    of the same girth: × 0.8 (the adjustment i-Tree uses).
-// 3. Roots add 26 % (IPCC default root-to-shoot ratio).
-// 4. 47 % of dry biomass is carbon (IPCC); 1 kg C = 44/12 kg CO₂.
-// 5. Yearly capture = CO₂ stored after one more year of growth − CO₂ stored today.
+// 1. Above-ground dry wood: Chave et al. 2014, AGB(kg) = 0.0673 × (ρ · D² · H)^0.976   ρ g/cm³, D trunk cm, H height m
+// 2. Trees in the open carry less wood than forest trees of the same girth: × 0.8 (US Forest Service, i-Tree)
+// 3. Roots add 26 %, 30 % for palms (i-Tree)
+// 4. Carbon is 47 % of dry wood (IPCC), 41 % for palms (i-Tree); 1 kg C = 44/12 kg CO₂
+// 5. Yearly capture = CO₂ held after one more year of average growth − CO₂ held today
 
 const OPEN_GROWN = 0.8;
-const ROOTS = 1.26;
-const CARBON_FRACTION = 0.47;
 const CO2_PER_C = 44 / 12;
+const TRUNK_CM_YEAR = 0.84; // average of measured open-grown street trees (i-Tree)
+const TOP_GAIN = 40; // most carbon, in kg, that each cm of new trunk may add (i-Tree's ceiling for large trees, here for all)
+const PALM_M_YEAR = 0.125; // palms gain height, not girth
+const isPalm = (sp) => sp.t === 'pa';
 
-export function co2StoredKg(dbhCm, heightM, sp) {
-  const agb = 0.0673 * Math.pow(sp.d * dbhCm * dbhCm * heightM, 0.976);
-  return agb * OPEN_GROWN * ROOTS * CARBON_FRACTION * CO2_PER_C;
-}
-
-// One year of growth. Palms gain height, not girth; other trees slow down as they near full size.
-function nextYear(dbh, h, sp) {
-  if (sp.t === 'pa') {
-    const dh = 0.35 * Math.max(0.1, 1 - h / (sp.mh * 1.1));
-    return [dbh, h + dh];
-  }
-  const dd = sp.g * Math.pow(Math.max(0.12, 1 - dbh / sp.md), 0.7);
-  const h2 = Math.min(Math.max(h, sp.mh * 1.1), h * Math.pow((dbh + dd) / dbh, 0.6));
-  return [dbh + dd, h2];
-}
+const carbonKg = (dbhCm, heightM, sp) => 0.0673 * Math.pow(sp.d * dbhCm * dbhCm * heightM, 0.976) * OPEN_GROWN * (isPalm(sp) ? 1.3 * 0.41 : 1.26 * 0.47);
+export const co2StoredKg = (dbhCm, heightM, sp) => carbonKg(dbhCm, heightM, sp) * CO2_PER_C;
 
 export function co2PerYearKg(dbh, h, sp) {
-  const [d2, h2] = nextYear(dbh, h, sp);
-  return Math.max(0.05, co2StoredKg(d2, h2, sp) - co2StoredKg(dbh, h, sp));
+  const now = carbonKg(dbh, h, sp);
+  if (isPalm(sp)) return (carbonKg(dbh, h + PALM_M_YEAR, sp) - now) * CO2_PER_C;
+  return Math.min(carbonKg(dbh + TRUNK_CM_YEAR, h, sp) - now, TOP_GAIN * TRUNK_CM_YEAR) * CO2_PER_C;
 }
 
-export function ageYears(dbh, h, sp) {
-  const a = sp.t === 'pa' ? h / 0.4 + 3 : dbh / Math.max(0.15, sp.g * 0.8) + 2;
-  return Math.max(1, Math.round(a));
-}
+// Rough age from the trunk. Null for palms: their height does not tell it.
+export const ageYears = (dbh, h, sp) => (isPalm(sp) ? null : Math.max(1, Math.round(dbh / TRUNK_CM_YEAR)));
 
 export const RARITY = [
   { key: 'common', name: 'Common', color: '#8fe3b4', bonus: 5, xp: 10 },

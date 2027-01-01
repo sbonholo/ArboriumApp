@@ -33,15 +33,8 @@ Not yet in: the shared world registry, trading between stewards (the Exchange sc
 
 ## Carbon estimate
 
-`www/js/carbon.js`, with species data in `www/js/species.js` (89 species and groups).
-
-1. Above-ground dry biomass: `0.0673 × (ρ · D² · H)^0.976` (Chave et al. 2014), from wood density ρ, trunk diameter D (cm) and height H (m).
-2. × 0.8 for open-grown street and garden trees, × 1.26 for roots.
-3. 47% of dry biomass is carbon; × 44/12 gives CO₂.
-4. Yearly capture = CO₂ held after one more year of typical growth for the species − CO₂ held today.
-5. Daily and monthly figures are the yearly figure spread evenly.
-
-Sanity check: an oak 30 cm across and 12 m tall holds about 610 kg of CO₂ and captures about 28 kg a year.
+`www/js/carbon.js`, with wood density by species in `www/js/species.js`. Every figure has a published source, listed in
+[SOURCES.md](SOURCES.md). Sizes come from the photo, a map record or the person, never a preset.
 
 ## AI identification (optional)
 

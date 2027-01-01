@@ -1,14 +1,14 @@
 // App shell: navigation, HUD, grove, exchange, wallet and profile screens.
 import { store } from './store.js';
 import * as game from './game.js';
-import { state, level, ripe, ripeAll, ratePerDay, capturedSinceMint, stats, LEVELS } from './game.js';
-import { RARITY, seasonNote, equivalents } from './carbon.js';
+import { state, level, ripe, ripeAll, ratePerDay, capturedSinceMint, stats, sized, LEVELS } from './game.js';
+import { RARITY, HUG, TALL, seasonNote, equivalents } from './carbon.js';
 import { speciesById, matchSpecies } from './species.js';
 import { initMap, setTrees, setMe, flyTo, resizeMap, refreshWorld, forgetWorldTree, guideFrom, stopGuide } from './map.js';
 import { openCapture } from './capture.js';
 import { cardHTML, bindCard, miniHTML } from './card.js';
 import { growTree, flyTo as sparkTo, burst, chime, buzz, setSound } from './fx.js';
-import { $, $$, esc, fmtLeaves, fmtAmount, fmtRate, fmtKg, fmtInt, ago, toast } from './ui.js';
+import { $, $$, esc, fmtLeaves, fmtAmount, fmtRate, fmtKg, fmtEst, fmtInt, ago, toast } from './ui.js';
 import { icon, meterHTML, setMeter } from './icons.js';
 import { enabled as registryOn } from './cloud.js';
 import { shareApp, shareTree, SHARE_ICON } from './share.js';
@@ -104,7 +104,7 @@ function renderGrove() {
   el.innerHTML = `
     <div class="eyebrow">Your grove</div>
     <h2>${st.trees} ${st.trees === 1 ? 'tree' : 'trees'} in your care</h2>
-    <p class="sub">${st.species} ${st.species === 1 ? 'species' : 'species'} · capturing about ${fmtKg(st.perYear)} of CO₂ a year</p>
+    <p class="sub">${st.species} ${st.species === 1 ? 'species' : 'species'} · capturing ${fmtEst(st.perYear).replace('~', 'about ')} of CO₂ a year</p>
     <div class="panel growing">
       <div><small>Leaves ready to gather</small>${meterHTML(ripeAll(), 'data-live="ripe-all"')}</div>
       <button class="btn gold" data-gather>Gather all</button>
@@ -115,6 +115,14 @@ function renderGrove() {
 }
 
 // ---------- tree detail ----------
+// Trees registered before 2.2.0 may hold a size nobody gave. It was emptied: two taps set it.
+const sizeAsk = (t) => `
+      <div class="panel size-ask">
+        <div class="eyebrow">How big is this tree?</div>
+        <p class="fine" style="margin:6px 0 12px">Nobody told Arborium its real size, so no CO₂ is shown and no new Leaves grow. Tap the closest. Leaves already on it are yours.</p>
+        ${t.dbh ? '' : `<div class="lbl">Trunk</div><div class="chips">${HUG.map((h) => `<button class="chip" data-set-dbh="${h.dbh}">${h.label}</button>`).join('')}</div>`}
+        ${t.height ? '' : `<div class="lbl">Height</div><div class="chips">${TALL.map((h) => `<button class="chip" data-set-h="${h.h}">${h.label}</button>`).join('')}</div>`}
+      </div>`;
 function openTree(id) {
   const t = state.trees.find((x) => x.id === id);
   if (!t) return;
@@ -125,11 +133,11 @@ function openTree(id) {
       <button class="sheet-close" aria-label="Close">${icon('close')}</button>
       ${cardHTML(t)}
       <p class="hint-flip">Tap the card to turn it over</p>
-      <div class="co2-row">
-        <div><b>~${fmtKg(t.co2Year / 365.25)}</b><span>CO₂ a day</span></div>
-        <div><b>~${fmtKg(t.co2Year / 12)}</b><span>a month</span></div>
-        <div><b>~${fmtKg(t.co2Year)}</b><span>a year</span></div>
-      </div>
+      ${sized(t) ? `<div class="co2-row">
+        <div><b>${fmtEst(t.co2Year / 365.25)}</b><span>CO₂ a day</span></div>
+        <div><b>${fmtEst(t.co2Year / 12)}</b><span>a month</span></div>
+        <div><b>${fmtEst(t.co2Year)}</b><span>a year</span></div>
+      </div>` : sizeAsk(t)}
       ${sn ? `<div class="season">${icon(sn.icon)}<span>${sn.text}</span></div>` : ''}
       <div class="panel growing">
         <div><small>Leaves on this tree</small>${meterHTML(ripe(t), `data-live-tree="${esc(t.id)}"`)}</div>
@@ -145,6 +153,14 @@ function openTree(id) {
     </div>`;
   sheet.hidden = false;
   bindCard(sheet, t);
+  $$('[data-set-dbh], [data-set-h]', sheet).forEach((b) => (b.onclick = async () => {
+    await game.setSize(t.id, { dbh: +b.dataset.setDbh || 0, height: +b.dataset.setH || 0 });
+    const at = sheet.scrollTop;
+    openTree(t.id);
+    sheet.scrollTop = at;
+    if (document.body.dataset.view === 'grove') renderGrove();
+    paintHud();
+  }));
   const close = () => { sheet.hidden = true; sheet.innerHTML = ''; };
   $('.sheet-close', sheet).onclick = close;
   sheet.onclick = (e) => { if (e.target === sheet) close(); };
@@ -202,9 +218,9 @@ async function openWorldTree(token, listing = null) {
       ${cardHTML(t)}
       <p class="hint-flip">Looked after by <b>${esc(t.ownerName)}</b> · tap the card to turn it over</p>
       <div class="co2-row">
-        <div><b>~${fmtKg(t.co2Year / 365.25)}</b><span>CO₂ a day</span></div>
-        <div><b>~${fmtKg(t.co2Year / 12)}</b><span>a month</span></div>
-        <div><b>~${fmtKg(t.co2Year)}</b><span>a year</span></div>
+        <div><b>${fmtEst(t.co2Year / 365.25)}</b><span>CO₂ a day</span></div>
+        <div><b>${fmtEst(t.co2Year / 12)}</b><span>a month</span></div>
+        <div><b>${fmtEst(t.co2Year)}</b><span>a year</span></div>
       </div>
       ${price ? `<div class="panel growing"><div><small>On the Canopy Exchange</small><span class="tick">${fmtLeaves(price)} Leaves</span><small>you have ${fmtLeaves(state.profile.balance)}</small></div>
         <button class="btn gold" data-buy ${state.profile.balance < price ? 'disabled' : ''}>Buy</button></div>`
@@ -337,17 +353,19 @@ function renderMe() {
     <div class="statgrid">
       <div class="stat"><b>${st.trees}</b><span>trees in your care</span></div>
       <div class="stat"><b>${st.species}</b><span>species found</span></div>
-      <div class="stat"><b>${st.trees ? '~' : ''}${fmtKg(st.stored)}</b><span>CO₂ held in their wood</span></div>
+      <div class="stat"><b>${st.stored ? fmtEst(st.stored) : '—'}</b><span>CO₂ held in their wood</span></div>
       <div class="stat"><b>${best >= 0 ? RARITY[best].name : '—'}</b><span>rarest find</span></div>
     </div>
     <div class="panel">
       <div class="eyebrow">How we estimate</div>
       <ul class="method" style="padding-left:18px;margin:0">
         <li>Wood mass comes from a published equation for tropical trees (Chave and others, 2014), using wood density, trunk width and height: <code>0.0673 × (ρ·D²·H)^0.976</code>.</li>
-        <li>Street and garden trees get a 20% reduction and roots add 26%, as in the US Forest Service’s urban tree method. We count 47% of dry wood as carbon.</li>
-        <li>Yearly capture is the CO₂ the tree would hold after one more year of typical growth, minus what it holds today. Growth and wood density are our own typical figures for each kind of tree, so yearly capture and age are rough.</li>
+        <li>Wood density comes from the Global Wood Density Database (v2.2, CC BY 4.0).</li>
+        <li>Trees in the open get a 20% reduction and roots add 26%, as in the US Forest Service’s i-Tree method. 47% of dry wood is carbon (IPCC).</li>
+        <li>Yearly capture is the CO₂ the tree would hold after one more year of growth, minus what it holds today. All trees use i-Tree’s average for street trees, 0.84 cm of trunk a year, so yearly capture and age are rough. Palms use 12.5 cm of height a year, from a coconut manual.</li>
         <li>Daily and monthly figures are the yearly figure spread evenly, so trees in both hemispheres compare fairly.</li>
-        <li>An unidentified tree uses figures for an average broadleaf tree.</li>
+        <li>An unidentified tree uses the average wood of broadleaf trees.</li>
+        <li>Rarity is a game score from the kind of tree and its size. It does not say how rare a species is in nature.</li>
         <li>These are estimates from a photo and a few questions. They are good for play, not for carbon accounting.</li>
       </ul>
     </div>
@@ -571,7 +589,7 @@ async function boot() {
       if (!state.trees.length && me) {
         guide();
         if (!guideId) hint('No mapped trees here yet. <b>Any tree you can see counts</b>: walk up and capture it.', 9000);
-      } else if (n) hint(`<b>${fmtInt(n)} mapped trees</b> around here are waiting for a steward.`);
+      } else if (n) hint(n === 1 ? '<b>1 mapped tree</b> around here is waiting for a steward.' : `<b>${fmtInt(n)} mapped trees</b> around here are waiting for a steward.`);
     },
     onReady: () => setTrees(state.trees),
   });

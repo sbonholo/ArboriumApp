@@ -1,10 +1,10 @@
 // The Tree Card: the collectible face of a registered tree.
 import { RARITY } from './carbon.js';
 import { store } from './store.js';
-import { ripe, cloudOn } from './game.js';
+import { ripe, cloudOn, sized } from './game.js';
 import { buildTree, drawTree, hashSeed, sigilSVG } from './fx.js';
 import { silhouette } from './silhouette.js';
-import { esc, fmtKg, fmtCoords, fmtDate, fmtLeaves, fmtInt } from './ui.js';
+import { esc, fmtEst, fmtAge, fmtCoords, fmtDate, fmtLeaves, fmtInt } from './ui.js';
 
 const photoUrls = new Map();
 export async function photoUrl(tree) {
@@ -33,24 +33,24 @@ export function cardHTML(t) {
           <div class="tcard-foil"></div><div class="tcard-glare"></div>
           <div class="tcard-shade"></div>
           <div class="tcard-top"><span class="badge">${r.name}</span><span class="token">${esc(t.token)}</span></div>
-          <div class="tcard-sigil">${sigilSVG(t.token, Math.sqrt(t.age) * 2.2, r.color)}</div>
+          <div class="tcard-sigil">${sigilSVG(t.token, Math.sqrt(t.age || 30) * 2.2, r.color)}</div>
           <div class="tcard-bottom">
             <div class="tcard-name">${esc(t.common)}</div>
             <div class="tcard-sci">${esc(t.sci)}</div>
-            <div class="tcard-stats">
-              <div><b>~${fmtKg(t.co2Year)}</b><span>CO₂ a year</span></div>
+            ${sized(t) ? `<div class="tcard-stats">
+              <div><b>${fmtEst(t.co2Year)}</b><span>CO₂ a year</span></div>
               <div><b>~${fmtInt(t.height)} m</b><span>tall</span></div>
-              <div><b>~${fmtInt(t.age)}</b><span>years old</span></div>
+              ${t.age ? `<div><b>${fmtAge(t.age)}</b><span>years old</span></div>` : `<div><b>${fmtEst(t.co2Stored)}</b><span>CO₂ held</span></div>`}
             </div>
-            <div class="tcard-est">Estimates, not measurements</div>
+            <div class="tcard-est">Estimates, not measurements</div>` : '<div class="tcard-stats none">Size not set yet</div>'}
           </div>
         </div>
         <div class="tcard-face tcard-back">
           <canvas></canvas>
           <div class="back-title">Spirit of ${esc(t.token)}</div>
           <dl>
-            <dt>CO₂ in wood</dt><dd>about ${fmtKg(t.co2Stored)}</dd>
-            <dt>Trunk</dt><dd>about ${fmtInt(t.dbh)} cm across</dd>
+            ${sized(t) ? `<dt>CO₂ in wood</dt><dd>${fmtEst(t.co2Stored)}</dd>` : ''}
+            <dt>Trunk</dt><dd>${t.dbh ? `about ${fmtInt(t.dbh)} cm across` : 'not set yet'}</dd>
             ${sizedBy(t) ? `<dt>Size by</dt><dd>${sizedBy(t)}</dd>` : ''}
             <dt>Where</dt><dd>${esc(t.place || fmtCoords(t.lat, t.lng))}</dd>
             <dt>Position</dt><dd>${fmtCoords(t.lat, t.lng)}${t.osmId ? '' : ` ±${fmtInt(t.accuracy)} m`}</dd>
@@ -122,6 +122,6 @@ export function miniHTML(t, i = 0) {
     <span class="m-rar">${r.name}</span>
     ${t.price ? `<span class="m-flag">For trade · ${fmtLeaves(t.price)}</span>` : t.conflict ? '<span class="m-flag bad">Not registered</span>' : t.cloud === false && cloudOn() ? '<span class="m-flag">Syncing…</span>' : ''}
     <span class="m-ripe" data-ripe="${esc(t.id)}"${rp < 1 ? ' hidden' : ''}>+${fmtLeaves(rp)}</span>
-    <span class="m-info"><span class="m-name">${esc(t.common)}</span><br><span class="m-co2">~${fmtKg(t.co2Year)} CO₂ a year</span></span>
+    <span class="m-info"><span class="m-name">${esc(t.common)}</span><br><span class="m-co2">${sized(t) ? `${fmtEst(t.co2Year)} CO₂ a year` : 'Size not set yet'}</span></span>
   </button>`;
 }

@@ -5,7 +5,7 @@ import { state, RULES, nearbyTrees, treesAround, cloudOn, mint, sha256Hex, MintR
 import { wildNear, placeName } from './map.js';
 import { cardHTML, bindCard } from './card.js';
 import { growTree, hashSeed, burst, chime, buzz } from './fx.js';
-import { $, $$, esc, fmtKg, fmtInt, fmtRate, sleep, toast } from './ui.js';
+import { $, $$, esc, fmtEst, fmtInt, fmtRate, sleep, toast } from './ui.js';
 import { icon } from './icons.js';
 import { silhouette } from './silhouette.js';
 import { shareTree, SHARE_ICON } from './share.js';
@@ -429,7 +429,7 @@ function notesStep() {
     $('[data-e-box]', root).hidden = $('[data-e-how]', root).hidden = !both;
     if (both) {
       const e = estimate(d, h, speciesById(s.speciesId));
-      for (const k of ['day', 'month', 'year']) $(`[data-e-${k}]`, root).textContent = `~${fmtKg(e[k])}`;
+      for (const k of ['day', 'month', 'year']) $(`[data-e-${k}]`, root).textContent = fmtEst(e[k]);
     }
     $('[data-mint]', root).textContent = both ? 'Register this tree' : d == null && h == null ? 'Choose the trunk and height' : d == null ? 'Choose the trunk' : 'Choose the height';
   };

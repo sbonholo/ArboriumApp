@@ -53,9 +53,47 @@ export async function sha256Hex(blob) {
   return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
+// Since 2.2.0 every figure has a source. Trees registered before get the new figures; Leaves already grown are kept.
+// A size of exactly 30 cm or 8 m with no record of who gave it is most likely the old starting value, not something
+// anybody saw, so it is emptied until the owner sets it.
+export const MODEL = 2;
+export const sized = (t) => t.dbh > 0 && t.height > 0;
+function figures(t) {
+  const e = sized(t) ? estimate(t.dbh, t.height, speciesById(t.speciesId)) : { stored: 0, year: 0, age: null, rarity: t.rarity };
+  Object.assign(t, { co2Stored: e.stored, co2Year: e.year, age: e.age, rarity: e.rarity, model: MODEL });
+}
+async function reviseTrees(now = Date.now()) {
+  for (const t of state.trees.filter((x) => x.model !== MODEL && !x.cloud)) {
+    t.kept = ripe(t, now);
+    t.lastCollected = now;
+    if (!t.dbhFrom && !t.heightFrom) {
+      if (t.dbh === 30) t.dbh = null;
+      if (t.height === 8) t.height = null;
+    }
+    if (t.idSource === 'steward' && t.speciesId === 'unknown-broadleaf') {
+      const sp = speciesById('unknown-tree');
+      Object.assign(t, { speciesId: sp.id, common: sp.c, sci: sp.s });
+    }
+    figures(t);
+    await store.putTree(t);
+  }
+}
+
+// The owner gives a missing size. Leaves, XP and the card stay.
+export async function setSize(id, size) {
+  const t = state.trees.find((x) => x.id === id);
+  if (!t) return;
+  if (size.dbh > 0) Object.assign(t, { dbh: size.dbh, dbhFrom: 'steward' });
+  if (size.height > 0) Object.assign(t, { height: size.height, heightFrom: 'steward' });
+  if (sized(t)) { t.kept = ripe(t); t.lastCollected = Date.now(); figures(t); }
+  await store.putTree(t);
+  emit('size');
+}
+
 export async function init() {
   state.profile = (await store.getProfile()) || null;
   state.trees = (await store.listTrees()).sort((a, b) => b.mintedAt - a.mintedAt);
+  await reviseTrees();
   state.ready = true;
   emit('init');
   if (state.profile) sync();
@@ -217,7 +255,7 @@ export function level(xp = state.profile?.xp || 0) {
 // Leaves grown on one tree since they were last gathered. 1 Leaf = 1 kg CO₂ (estimated).
 export function ripe(tree, now = Date.now()) {
   if (!earning(tree)) return 0;
-  return Math.max(0, (tree.co2Year / SEC_PER_YEAR) * ((now - tree.lastCollected) / 1000));
+  return (tree.kept || 0) + Math.max(0, (tree.co2Year / SEC_PER_YEAR) * ((now - tree.lastCollected) / 1000));
 }
 export const ripeAll = (now = Date.now()) => state.trees.reduce((s, t) => s + ripe(t, now), 0);
 // With the registry on, only registered trees earn; offline captures start once they sync.
@@ -262,6 +300,7 @@ export async function mint(capture) {
     co2Year: est.year,
     age: est.age,
     rarity: est.rarity,
+    model: MODEL,
     osmId: capture.osmId || null,
     photoHash: capture.photoHash,
     thumb: capture.thumb,
@@ -316,7 +355,7 @@ export async function collect(ids = null) {
     if (!picked.length) return 0;
     const r = await cloud.rpc('arb_gather', { p_key: state.profile.key, p_tokens: picked.map((t) => t.token) });
     const at = new Map(r.trees.map((x) => [x.token, x.lastCollected]));
-    for (const t of picked) if (at.has(t.token)) { t.lastCollected = Math.min(now, at.get(t.token)); await store.putTree(t); }
+    for (const t of picked) if (at.has(t.token)) { t.lastCollected = Math.min(now, at.get(t.token)); t.kept = 0; await store.putTree(t); }
     applySteward(r.steward);
     await store.saveProfile(state.profile);
     const total = Number(r.amount);
@@ -333,6 +372,7 @@ export async function collect(ids = null) {
     if (amt < MIN_GATHER) continue;
     total += amt;
     t.lastCollected = now;
+    t.kept = 0;
     await store.putTree(t);
   }
   if (total > 0) {

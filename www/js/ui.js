@@ -38,6 +38,10 @@ export function fmtKg(kg) {
   return `${N0.format(kg * 1000)} g`;
 }
 export const fmtInt = (x) => N0.format(x);
+// Estimates: two meaningful digits and a ~, so a rough figure never looks exact.
+const rough = (x) => Number(Number(x).toPrecision(2));
+export const fmtEst = (kg) => `~${fmtKg(rough(kg))}`;
+export const fmtAge = (years) => `~${N0.format(rough(years))}`;
 
 export function fmtCoords(lat, lng) {
   const f = (v, pos, neg) => `${Math.abs(v).toFixed(5)}° ${v >= 0 ? pos : neg}`;
