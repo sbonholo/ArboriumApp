@@ -166,8 +166,8 @@ function askStep() {
     <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
     <div class="cam"><img class="still" src="${s.stillUrl}" alt=""><div class="scan-veil"></div>
       <div class="cam-msg"><h3>Shall we name your tree?</h3>
-      <p>Arborium can name the tree and estimate its size from your photo. To do that, it sends your tree photos to our server and to Anthropic, whose AI reads them.</p>
-      <p>We don’t keep the photos, and Anthropic deletes them within 30 days. Your name and location are not sent.</p>
+      <p>Arborium can also estimate its size. To do that, it sends your tree photos to our server and to Anthropic, whose AI reads them and deletes them within 30 days.</p>
+      <p>We don’t keep them, and your name and location are not sent.</p>
       <button class="btn primary" data-yes>Yes, read my tree photos</button>
       <button class="btn" data-no>No, I’ll fill it in myself</button>
       <p class="fine">You can change this on the You tab. <a href="${esc(window.ARBORIUM?.privacyUrl || 'privacy.html')}" target="_blank" rel="noopener">Privacy policy</a></p></div>

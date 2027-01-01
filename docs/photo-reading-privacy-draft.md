@@ -19,7 +19,7 @@ and Anthropic's guidance for products that people under 18 may use (say it is AI
 > Only the photo is sent: no name, no location and no identifier. The photo's hidden details, such as where it was taken, are removed first.
 > Please keep people out of the picture.
 >
-> We do not store the photo. To prevent abuse, we count requests per internet connection, using a scrambled code that we delete on the following day of use. Anthropic
+> We do not store the photo. To prevent abuse, we count requests per internet connection, using a scrambled code that changes every day and that we use for nothing else. Anthropic
 > deletes the photo within 30 days, unless the law requires longer or it is flagged as misuse, and does not use it to train its models.
 > The answer is a machine's guess and can be wrong.
 
