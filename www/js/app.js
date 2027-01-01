@@ -381,7 +381,7 @@ function showName({ focus = false } = {}) {
   box.innerHTML = `<div class="name-row"><h2>${esc(state.profile.name)}</h2><button class="btn small" data-rename aria-label="Edit your name">${icon('edit')} Edit</button></div>`;
   const edit = $('[data-rename]', box);
   edit.onclick = editName;
-  if (focus) edit.focus({ preventScroll: true });
+  if (focus) edit.focus({ preventScroll: true, focusVisible: false });
 }
 function editName() {
   const box = $('#me-name');

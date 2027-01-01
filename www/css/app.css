@@ -138,6 +138,7 @@ body[data-view='grove'] #view-grove, body[data-view='market'] #view-market, body
 #rename { display: grid; gap: 12px; }
 #rename label { color: var(--dim); font-weight: 600; }
 #rename .fine { margin: 0; }
+#rename input::selection { background: var(--leaf); color: #04261a; }
 .name-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .view .sub { color: var(--dim); margin: 6px 0 20px; }
 .eyebrow { font-size: var(--fs-1); font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--leaf); margin-bottom: 6px; }
