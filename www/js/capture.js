@@ -1,7 +1,7 @@
 // Capture flow: camera → position lock → registry and world-map checks → field notes → mint.
 import { speciesById, matchSpecies, searchSpecies, TYPE_LABEL } from './species.js';
-import { estimate, HUG, RARITY } from './carbon.js';
-import { state, RULES, nearbyTrees, treesAround, mint, sha256Hex, MintRefused, aiPhotos, updateProfile } from './game.js';
+import { estimate, HUG, TALL, RARITY } from './carbon.js';
+import { state, RULES, nearbyTrees, treesAround, cloudOn, mint, sha256Hex, MintRefused, aiPhotos, updateProfile } from './game.js';
 import { wildNear, placeName } from './map.js';
 import { cardHTML, bindCard } from './card.js';
 import { growTree, hashSeed, burst, chime, buzz } from './fx.js';
@@ -166,7 +166,7 @@ function askStep() {
     <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
     <div class="cam"><img class="still" src="${s.stillUrl}" alt=""><div class="scan-veil"></div>
       <div class="cam-msg ask-ai"><h3>Shall we name your tree?</h3>
-      <p>Arborium can also estimate its size. To do that, it sends your tree photos to our server and to Anthropic, whose AI reads them and deletes them within 30 days.</p>
+      <p>Arborium can also estimate its size. To do that, it sends your tree photos to our server and to Anthropic, whose AI makes a best guess and normally deletes them within 30 days.</p>
       <p>We don’t keep them, and your name and location are not sent.</p>
       <button class="btn primary" data-yes>Yes, read my tree photos</button>
       <button class="btn" data-no>No, I’ll fill it in myself</button>
@@ -204,7 +204,7 @@ function readWild(w) {
     sp,
     label: t['species:en'] || t.species || t.taxon || t['genus:en'] || t.genus || '',
     sci: t.species || t.taxon || t.genus || '',
-    fallback: t.leaf_type === 'needleleaved' ? 'unknown-conifer' : t.leaf_type === 'palm' ? 'unknown-palm' : 'unknown-broadleaf',
+    fallback: { needleleaved: 'unknown-conifer', palm: 'unknown-palm', broadleaved: 'unknown-broadleaf' }[t.leaf_type] || 'unknown-tree',
     dbh: circ ? (circ / Math.PI) * 100 : null,
     height: num(t.height, 1, 115),
   };
@@ -242,26 +242,27 @@ async function scanStep() {
 
   const l2 = log('Looking for it on the world map…');
   const claimed = new Set(state.trees.map((t) => t.osmId).filter(Boolean));
-  const [wild, place] = await Promise.all([wildNear(fix.lat, fix.lng, 14).catch(() => []), placeName(fix.lat, fix.lng)]);
+  const [wild, place] = await Promise.all([wildNear(fix.lat, fix.lng, 14).catch(() => null), placeName(fix.lat, fix.lng)]);
   if (!alive()) return;
   s.place = place;
-  const w = wild.find((x) => !claimed.has(x.id));
+  const w = wild?.find((x) => !claimed.has(x.id));
   if (w) {
     s.wild = readWild(w);
     s.osmId = w.id;
     s.lat = w.lat; s.lng = w.lng; // the mapped position beats a phone fix
-    l2.ok(s.wild.label ? `Matched a mapped tree: ${s.wild.label}` : 'Matched a tree on the world map');
-  } else l2.ok('Uncharted: you are the first to map it');
+    l2.ok(s.wild.label ? `A tree is mapped here: ${s.wild.label}` : 'A tree is mapped here');
+  } else if (wild) l2.ok('Not on the world map yet');
+  else l2.warn('The world map did not answer');
 
-  const l3 = log('Checking the registry…');
+  const l3 = log(cloudOn() ? 'Checking the registry…' : 'Checking your grove…');
   const [near] = await Promise.all([treesAround(s.lat, s.lng, RULES.dupAskM), sleep(450)]);
   if (!alive()) return;
   if (near.length) l3.warn(near.length === 1 ? 'A registered tree is very close' : `${near.length} registered trees are very close`);
-  else l3.ok('No tree is registered on this spot');
+  else l3.ok(cloudOn() ? 'No tree is registered on this spot' : 'It is not in your grove yet');
 
   s.ai = null;
   if (asking) {
-    const l4 = log('Reading bark, leaves and crown…');
+    const l4 = log('Reading your photo…');
     s.ai = await s.reading;
     if (!alive()) return;
     if (s.ai?.common) l4.ok(`Best guess: ${s.ai.common}`);
@@ -283,7 +284,7 @@ function noLocation() {
     <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
     <div class="cam"><img class="still" src="${s.stillUrl}" alt=""><div class="scan-veil"></div>
       <div class="cam-msg"><h3>We couldn't find where you are</h3>
-      <p>${denied ? 'Location access is switched off for Arborium. Turn it on in your browser or phone settings: every tree needs a position so it can only be registered once.' : 'Your phone has no position yet. Step out from under cover, wait a moment and try again.'}</p>
+      <p>${denied ? 'Location access is switched off for Arborium. Turn it on in your browser or phone settings: every tree needs a position, so that you don’t register it twice.' : 'Your phone has no position yet. Step out from under cover, wait a moment and try again.'}</p>
       <button class="btn primary" data-retry>Try again</button></div>
     </div>`;
   $('[data-x]', root).onclick = close;
@@ -301,9 +302,9 @@ function dupeStep(list, blocked) {
     <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
     <div class="cap-scroll">
       <div class="eyebrow">${blocked ? 'Already registered' : 'One moment'}</div>
-      <h2>${blocked ? 'This tree already has a steward' : 'Is it one of these?'}</h2>
+      <h2>${blocked ? cloudOn() ? 'This tree already has a steward' : 'This tree is already in your grove' : 'Is it one of these?'}</h2>
       <p class="sub">${blocked
-        ? 'A tree is registered on this exact spot, and each tree can only be registered once.'
+        ? 'You can’t register two trees on the same spot.'
         : 'These registered trees are within a few steps of you. Phone positions drift, so please check before registering a new one.'}</p>
       <div class="dupe-list">
         ${list.map(({ tree, dist }) => `
@@ -343,7 +344,7 @@ function prefill() {
     s.idSource = 'ai';
     s.confidence = num(ai.confidence, 0, 1);
     if (!sp) {
-      sp = speciesById(ai.type === 'conifer' ? 'unknown-conifer' : ai.type === 'palm' ? 'unknown-palm' : 'unknown-broadleaf');
+      sp = speciesById({ conifer: 'unknown-conifer', palm: 'unknown-palm', broadleaf: 'unknown-broadleaf' }[ai.type] || 'unknown-tree');
       s.customName = { common: String(ai.common || ai.scientific).slice(0, 40), sci: String(ai.scientific || '').slice(0, 60) };
     }
   } else if (w?.sp || w?.label) {
@@ -351,12 +352,12 @@ function prefill() {
     s.idSource = 'map';
     if (!w.sp) s.customName = { common: String(w.label).slice(0, 40), sci: String(w.sci).slice(0, 60) };
   }
-  s.speciesId = (sp || speciesById(w?.fallback || 'unknown-broadleaf')).id;
+  s.speciesId = (sp || speciesById(w?.fallback || 'unknown-tree')).id;
   s.speciesChosen = !!sp;
-  s.dbh = num(ai?.dbhCm, 2, 900) ?? w?.dbh ?? 30;
-  s.height = num(ai?.heightM, 1, 115) ?? w?.height ?? 8;
-  s.sizeTouched = !!(ai?.dbhCm || w?.dbh);
-  s.sizeGuessed = !!(ai?.dbhCm || ai?.heightM);
+  // A size comes from the photo, the map record or the person. With none of them it stays empty, never a made-up number.
+  const from = (a, b) => (a != null ? [a, 'ai'] : b != null ? [b, 'map'] : [null, null]);
+  [s.dbh, s.dbhFrom] = from(num(ai?.dbhCm, 2, 900), w?.dbh);
+  [s.height, s.heightFrom] = from(num(ai?.heightM, 1, 115), w?.height);
   s.health = typeof ai?.health === 'string' ? ai.health.slice(0, 80) : '';
 }
 
@@ -366,17 +367,18 @@ function notesStep() {
   const sci = s.customName?.sci || sp.s;
   const srcLine = s.idSource === 'ai'
     ? `<div class="src"><b>${s.confidence != null && s.confidence < 0.5 ? 'A rough guess' : 'Best guess'}</b> from your photo. Tap to correct it.</div>`
-    : s.idSource === 'map' ? '<div class="src">From the <b>OpenStreetMap</b> record of this tree. Tap to correct it.</div>'
+    : s.idSource === 'map' ? '<div class="src">From the <b>OpenStreetMap</b> record of a tree mapped here. Tap to correct it.</div>'
     : s.speciesChosen ? '' : '<div class="src">Not sure? Leave it: you can still register the tree.</div>';
   const weak = s.accuracy > RULES.weakAccuracyM && !s.osmId;
   const notTree = s.ai && s.ai.isTree === false;
-  const maxD = Math.max(300, Math.ceil(s.dbh / 50) * 50), maxH = Math.max(60, Math.ceil(s.height / 10) * 10);
+  const maxD = Math.max(300, Math.ceil((s.dbh || 0) / 50) * 50), maxH = Math.max(60, Math.ceil((s.height || 0) / 10) * 10);
+  const guessed = s.dbhFrom === 'ai' || s.heightFrom === 'ai';
   root.innerHTML = `
     <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
     <div class="cap-scroll">
       <div class="notes-head">
         <img src="${s.stillUrl}" alt="Your photo">
-        <div><div class="eyebrow">Field notes</div><h3>${s.ai?.common || s.sizeGuessed ? 'Does this look right?' : 'Tell us about your tree'}</h3><p>${esc(s.place || 'Position locked')}</p></div>
+        <div><div class="eyebrow">Field notes</div><h3>${s.ai?.common || guessed ? 'Does this look right?' : 'Tell us about your tree'}</h3><p>${esc(s.place || 'Position locked')}</p></div>
       </div>
       ${notTree ? `<div class="note-warn">${icon('warn')} Arborium could not see a tree in this photo. <button class="btn small" data-retake>Retake</button></div>` : ''}
       ${weak ? `<div class="note-warn">${icon('warn')} Your position is only accurate to about ${s.accuracy < 1000 ? fmtInt(s.accuracy) + ' m' : fmtInt(s.accuracy / 1000) + ' km'}. The tree may land in the wrong place on the map.</div>` : ''}
@@ -388,17 +390,20 @@ function notesStep() {
       <div class="field">
         <div class="lbl">Trunk <em data-dbh-out></em></div>
         <div class="chips">${HUG.map((h) => `<button class="chip" data-hug="${h.dbh}">${h.label}</button>`).join('')}</div>
-        <input type="range" min="3" max="${maxD}" step="1" value="${Math.round(s.dbh)}" data-dbh aria-label="Trunk width in centimetres">
+        <input type="range" min="3" max="${maxD}" step="1" data-dbh aria-label="Trunk width in centimetres" hidden>
+        <div class="src" data-dbh-src></div>
       </div>
       <div class="field">
         <div class="lbl">Height <em data-h-out></em></div>
-        <input type="range" min="1" max="${maxH}" step="0.5" value="${s.height}" data-h aria-label="Height in metres">
-        ${s.sizeGuessed ? '<div class="src"><b>Estimated</b> from your photo. Slide either one to correct it.</div>' : ''}
+        <div class="chips">${TALL.map((t) => `<button class="chip" data-tall="${t.h}">${t.label}</button>`).join('')}</div>
+        <input type="range" min="1" max="${maxH}" step="0.5" data-h aria-label="Height in metres" hidden>
+        <div class="src" data-h-src></div>
       </div>
       <div class="field">
         <div class="lbl">Estimated carbon capture</div>
-        <div class="est"><div><b data-e-day></b><span>CO₂ a day</span></div><div><b data-e-month></b><span>a month</span></div><div><b data-e-year></b><span>a year</span></div></div>
-        <p class="fine" style="margin:10px 2px 0">Averages across the year, worked out from species, trunk and height. See “How we estimate” in your profile.</p>
+        <p class="fine" data-e-none style="margin:0 2px">Choose the trunk and the height to see it.</p>
+        <div class="est" data-e-box><div><b data-e-day></b><span>CO₂ a day</span></div><div><b data-e-month></b><span>a month</span></div><div><b data-e-year></b><span>a year</span></div></div>
+        <p class="fine" data-e-how style="margin:10px 2px 0">Averages across the year, worked out from species, trunk and height. See “How we estimate” in your profile.</p>
       </div>
     </div>
     <div class="cap-foot"><div><button class="btn primary wide" data-mint>Register this tree</button></div></div>`;
@@ -406,22 +411,45 @@ function notesStep() {
   $('[data-retake]', root)?.addEventListener('click', cameraStep);
   $('[data-species]', root).onclick = speciesModal;
   const dbhIn = $('[data-dbh]', root), hIn = $('[data-h]', root);
+  const SRC = { ai: '<b>Estimated</b> from your photo. Slide or tap to correct it.', map: 'From the <b>OpenStreetMap</b> record. Slide or tap to correct it.', steward: '' };
+  const closest = (list, key, v) => list.reduce((m, x) => (Math.abs(x[key] - v) < Math.abs(m[key] - v) ? x : m))[key];
   const paint = () => {
-    const e = estimate(s.dbh, s.height, speciesById(s.speciesId));
-    $('[data-dbh-out]', root).textContent = `about ${fmtInt(s.dbh)} cm across`;
-    $('[data-h-out]', root).textContent = `${s.height % 1 ? s.height.toFixed(1) : s.height} m · ${heightWord(s.height)}`;
-    $('[data-e-day]', root).textContent = fmtKg(e.day);
-    $('[data-e-month]', root).textContent = fmtKg(e.month);
-    $('[data-e-year]', root).textContent = fmtKg(e.year);
-    let best = null;
-    if (s.sizeTouched) for (const h of HUG) if (!best || Math.abs(h.dbh - s.dbh) < Math.abs(best.dbh - s.dbh)) best = h;
-    $$('[data-hug]', root).forEach((c) => c.classList.toggle('on', !!best && +c.dataset.hug === best.dbh));
+    const d = s.dbh, h = s.height, both = d != null && h != null;
+    $('[data-dbh-out]', root).textContent = d == null ? 'tap the closest' : `about ${fmtInt(d)} cm across`;
+    $('[data-h-out]', root).textContent = h == null ? 'tap the closest' : `about ${h % 1 ? h.toFixed(1) : h} m · ${heightWord(h)}`;
+    $('[data-dbh-src]', root).innerHTML = SRC[s.dbhFrom] || '';
+    $('[data-h-src]', root).innerHTML = SRC[s.heightFrom] || '';
+    dbhIn.hidden = d == null;
+    hIn.hidden = h == null;
+    if (d != null) dbhIn.value = Math.round(d);
+    if (h != null) hIn.value = h;
+    $$('[data-hug]', root).forEach((c) => c.classList.toggle('on', d != null && +c.dataset.hug === closest(HUG, 'dbh', d)));
+    $$('[data-tall]', root).forEach((c) => c.classList.toggle('on', h != null && +c.dataset.tall === closest(TALL, 'h', h)));
+    $('[data-e-none]', root).hidden = both;
+    $('[data-e-box]', root).hidden = $('[data-e-how]', root).hidden = !both;
+    if (both) {
+      const e = estimate(d, h, speciesById(s.speciesId));
+      for (const k of ['day', 'month', 'year']) $(`[data-e-${k}]`, root).textContent = `~${fmtKg(e[k])}`;
+    }
+    $('[data-mint]', root).textContent = both ? 'Register this tree' : d == null && h == null ? 'Choose the trunk and height' : d == null ? 'Choose the trunk' : 'Choose the height';
   };
-  $$('[data-hug]', root).forEach((c) => (c.onclick = () => { s.dbh = +c.dataset.hug; s.sizeTouched = true; dbhIn.value = s.dbh; paint(); }));
-  dbhIn.oninput = () => { s.dbh = +dbhIn.value; s.sizeTouched = true; paint(); };
-  hIn.oninput = () => { s.height = +hIn.value; paint(); };
+  const setD = (v) => { s.dbh = +v; s.dbhFrom = 'steward'; paint(); };
+  const setH = (v) => { s.height = +v; s.heightFrom = 'steward'; paint(); };
+  $$('[data-hug]', root).forEach((c) => (c.onclick = () => setD(c.dataset.hug)));
+  $$('[data-tall]', root).forEach((c) => (c.onclick = () => setH(c.dataset.tall)));
+  dbhIn.oninput = () => setD(dbhIn.value);
+  hIn.oninput = () => setH(hIn.value);
   paint();
-  $('[data-mint]', root).onclick = doMint;
+  // without both sizes the button leads to the missing one instead of registering
+  $('[data-mint]', root).onclick = () => {
+    const miss = s.dbh == null ? '[data-dbh-out]' : s.height == null ? '[data-h-out]' : null;
+    if (!miss) return doMint();
+    const field = $(miss, root).closest('.field');
+    field.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    field.classList.remove('missing');
+    void field.offsetWidth;
+    field.classList.add('missing');
+  };
 }
 
 function speciesModal() {
@@ -432,11 +460,11 @@ function speciesModal() {
     <div class="sp-list"></div>`;
   root.appendChild(modal);
   const list = $('.sp-list', modal), input = $('input', modal);
-  const row = (sp, label) => `<button data-id="${sp.id}"><b>${esc(label || sp.c)}</b><i>${esc(label ? TYPE_LABEL[sp.t] : sp.s)}</i></button>`;
+  const row = (sp, label) => `<button data-id="${sp.id}"><b>${esc(label || sp.c)}</b><i>${esc(sp.id === 'unknown-tree' ? 'Leave it unidentified' : label ? TYPE_LABEL[sp.t] : sp.s)}</i></button>`;
   const paint = () => {
     const q = input.value.trim();
     const known = searchSpecies(q).filter((x) => !x.id.startsWith('unknown-')).sort((a, b) => a.c.localeCompare(b.c));
-    const unsure = q ? '' : `<div class="grp">Not sure?</div>${row(speciesById('unknown-broadleaf'), 'It has flat, broad leaves')}${row(speciesById('unknown-conifer'), 'It has needles or scales')}${row(speciesById('unknown-palm'), 'It is a palm')}`;
+    const unsure = q ? '' : `<div class="grp">Not sure?</div>${row(speciesById('unknown-tree'), 'I can’t tell')}${row(speciesById('unknown-broadleaf'), 'It has flat, broad leaves')}${row(speciesById('unknown-conifer'), 'It has needles or scales')}${row(speciesById('unknown-palm'), 'It is a palm')}`;
     list.innerHTML = `${unsure}<div class="grp">${q ? `${known.length} match${known.length === 1 ? '' : 'es'}` : `All ${known.length} species`}</div>${known.map((x) => row(x)).join('') || '<p class="fine" style="padding:10px 4px">Nothing matches. Pick the closest “Not sure?” option instead: clear the search to see them.</p>'}`;
   };
   paint();
@@ -468,7 +496,7 @@ async function doMint() {
     result = await mint({
       lat: s.lat, lng: s.lng, accuracy: s.osmId ? Math.min(s.accuracy, 3) : s.accuracy, place: s.place,
       speciesId: s.speciesId, common: s.customName?.common, sci: s.customName?.sci,
-      idSource: s.idSource, confidence: s.confidence, dbh: Math.round(s.dbh * 10) / 10, height: s.height, health: s.health,
+      idSource: s.idSource, confidence: s.confidence, dbh: Math.round(s.dbh * 10) / 10, height: s.height, dbhFrom: s.dbhFrom, heightFrom: s.heightFrom, health: s.health,
       osmId: s.osmId, photo: s.photo, photoHash: s.photoHash, thumb: s.thumb, cardThumb: s.cardThumb,
       confirmedDistinct: s.confirmedDistinct,
     });

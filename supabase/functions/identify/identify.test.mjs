@@ -29,7 +29,7 @@ test('an AI failure is a plain 502 without details', async () => { const { h } =
 test('odd answers are cleaned', () => {
   assert.deepEqual(cleanReading({ ...OAK, isTree: false }), { isTree: false }); assert.deepEqual(cleanReading(null), { isTree: false });
   const t = cleanReading({ ...OAK, common: '<img src=x> Oak', type: 'x', confidence: 9, dbhCm: 99999, heightM: -3, extra: 1 });
-  assert.ok(!/[<>]/.test(t.common)); assert.equal(t.type, 'broadleaf'); assert.equal(t.confidence, 1); assert.equal(t.dbhCm, 900); assert.ok(!('heightM' in t) && !('extra' in t));
+  assert.ok(!/[<>]/.test(t.common)); assert.equal(t.type, ''); assert.equal(t.confidence, 1); assert.equal(t.dbhCm, 900); assert.ok(!('heightM' in t) && !('extra' in t));
 });
 
 test('the request to Claude, through the real SDK', async () => {

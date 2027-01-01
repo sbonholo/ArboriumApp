@@ -15,7 +15,12 @@ export async function photoUrl(tree) {
   return url;
 }
 
-const SOURCE = { ai: 'Arborium AI', map: 'OpenStreetMap record', steward: 'Steward field notes' };
+const SOURCE = { map: 'OpenStreetMap record', steward: 'Steward field notes' };
+const namedBy = (t) => (t.speciesId?.startsWith('unknown-') && t.idSource !== 'ai' && t.idSource !== 'map' ? 'Not identified yet'
+  : t.idSource === 'ai' ? `AI ${t.confidence != null && t.confidence < 0.5 ? 'rough' : 'best'} guess from the photo` : SOURCE[t.idSource] || SOURCE.steward);
+const SIZED = { ai: 'AI, from the photo', map: 'OpenStreetMap', steward: 'the steward' };
+// Trees registered before 2.2.0 have no record of who gave the size: then the line is left out.
+const sizedBy = (t) => { const a = SIZED[t.dbhFrom], b = SIZED[t.heightFrom]; return !a || !b ? '' : a === b ? a : `${a} (trunk), ${b} (height)`; };
 
 export function cardHTML(t) {
   const r = RARITY[t.rarity];
@@ -33,21 +38,23 @@ export function cardHTML(t) {
             <div class="tcard-name">${esc(t.common)}</div>
             <div class="tcard-sci">${esc(t.sci)}</div>
             <div class="tcard-stats">
-              <div><b>${fmtKg(t.co2Year)}</b><span>CO₂ a year</span></div>
-              <div><b>${fmtInt(t.height)} m</b><span>tall</span></div>
+              <div><b>~${fmtKg(t.co2Year)}</b><span>CO₂ a year</span></div>
+              <div><b>~${fmtInt(t.height)} m</b><span>tall</span></div>
               <div><b>~${fmtInt(t.age)}</b><span>years old</span></div>
             </div>
+            <div class="tcard-est">Estimates, not measurements</div>
           </div>
         </div>
         <div class="tcard-face tcard-back">
           <canvas></canvas>
           <div class="back-title">Spirit of ${esc(t.token)}</div>
           <dl>
-            <dt>CO₂ held in its wood</dt><dd>${fmtKg(t.co2Stored)}</dd>
-            <dt>Trunk</dt><dd>${fmtInt(t.dbh)} cm across</dd>
+            <dt>CO₂ held in its wood</dt><dd>about ${fmtKg(t.co2Stored)}</dd>
+            <dt>Trunk</dt><dd>about ${fmtInt(t.dbh)} cm across</dd>
+            ${sizedBy(t) ? `<dt>Size estimated by</dt><dd>${sizedBy(t)}</dd>` : ''}
             <dt>Where</dt><dd>${esc(t.place || fmtCoords(t.lat, t.lng))}</dd>
-            <dt>Position</dt><dd>${fmtCoords(t.lat, t.lng)} ±${fmtInt(t.accuracy)} m</dd>
-            <dt>Identified by</dt><dd>${SOURCE[t.idSource] || SOURCE.steward}</dd>
+            <dt>Position</dt><dd>${fmtCoords(t.lat, t.lng)}${t.osmId ? '' : ` ±${fmtInt(t.accuracy)} m`}</dd>
+            <dt>Identified by</dt><dd>${namedBy(t)}</dd>
             <dt>Registered</dt><dd>${fmtDate(t.mintedAt)}</dd>
             <dt>Steward</dt><dd>${esc(t.ownerName)}</dd>
             ${t.photoHash ? `<dt>Photo fingerprint</dt><dd>${esc(t.photoHash.slice(0, 10))}…${esc(t.photoHash.slice(-6))}</dd>` : ''}
@@ -115,6 +122,6 @@ export function miniHTML(t, i = 0) {
     <span class="m-rar">${r.name}</span>
     ${t.price ? `<span class="m-flag">For trade · ${fmtLeaves(t.price)}</span>` : t.conflict ? '<span class="m-flag bad">Not registered</span>' : t.cloud === false && cloudOn() ? '<span class="m-flag">Syncing…</span>' : ''}
     <span class="m-ripe" data-ripe="${esc(t.id)}"${rp < 1 ? ' hidden' : ''}>+${fmtLeaves(rp)}</span>
-    <span class="m-info"><span class="m-name">${esc(t.common)}</span><br><span class="m-co2">${fmtKg(t.co2Year)} CO₂ a year</span></span>
+    <span class="m-info"><span class="m-name">${esc(t.common)}</span><br><span class="m-co2">~${fmtKg(t.co2Year)} CO₂ a year</span></span>
   </button>`;
 }

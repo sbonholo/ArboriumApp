@@ -231,6 +231,7 @@ body[data-view='grove'] #view-grove, body[data-view='market'] #view-market, body
 .tcard-sci { font-family: var(--display); font-style: italic; color: var(--dim); font-size: var(--fs-2); margin-top: 4px; }
 .tcard-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .14); }
 .tcard-stats b { display: block; font-size: var(--fs-2); font-weight: 800; font-variant-numeric: tabular-nums; }
+.tcard-est { margin-top: 6px; font-size: var(--fs-1); color: var(--dim); }
 .tcard-stats span { font-size: var(--fs-1); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .tcard-foil { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; opacity: var(--foil);
   background: linear-gradient(115deg, transparent 22%, color-mix(in srgb, var(--rc) 70%, #fff) 38%, #7de3ff 48%, #ffd1f4 56%, #fff3b0 64%, transparent 80%);
@@ -316,6 +317,10 @@ body[data-view='grove'] #view-grove, body[data-view='market'] #view-market, body
 .pick b { display: block; font-family: var(--display); font-size: var(--fs-3); font-weight: 500; }
 .pick i { color: var(--dim); font-family: var(--display); font-size: var(--fs-2); }
 .pick .chev { color: var(--leaf); font-size: var(--fs-3); }
+.src:empty { display: none; }
+.chips + input[type=range] { margin-top: 12px; }
+.field.missing .chip { animation: missing 1.1s ease-out; }
+@keyframes missing { 30% { border-color: var(--leaf); box-shadow: 0 0 18px -4px var(--leaf); } }
 .src { display: block; font-size: var(--fs-1); color: var(--dim); margin-top: 8px; }
 .src b { color: var(--leaf); }
 .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

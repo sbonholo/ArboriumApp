@@ -273,7 +273,7 @@ export async function wildNear(lat, lng, radiusM = 18) {
   const cached = [...wildCache.values()].map((w) => ({ ...w, dist: distanceM(lat, lng, w.lat, w.lng) })).filter((w) => w.dist <= radiusM);
   if (cached.length) return cached.sort((a, b) => a.dist - b.dist);
   const found = await overpass(`[out:json][timeout:8];node["natural"="tree"](around:${radiusM},${lat},${lng});out 20;`);
-  if (!found) return [];
+  if (!found) return null; // not the same as no tree: the lookup itself failed
   for (const w of found) wildCache.set(w.id, w);
   pushWild();
   return found.map((w) => ({ ...w, dist: distanceM(lat, lng, w.lat, w.lng) })).sort((a, b) => a.dist - b.dist);

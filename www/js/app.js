@@ -126,11 +126,11 @@ function openTree(id) {
       ${cardHTML(t)}
       <p class="hint-flip">Tap the card to turn it over</p>
       <div class="co2-row">
-        <div><b>${fmtKg(t.co2Year / 365.25)}</b><span>CO₂ a day</span></div>
-        <div><b>${fmtKg(t.co2Year / 12)}</b><span>a month</span></div>
-        <div><b>${fmtKg(t.co2Year)}</b><span>a year</span></div>
+        <div><b>~${fmtKg(t.co2Year / 365.25)}</b><span>CO₂ a day</span></div>
+        <div><b>~${fmtKg(t.co2Year / 12)}</b><span>a month</span></div>
+        <div><b>~${fmtKg(t.co2Year)}</b><span>a year</span></div>
       </div>
-      <div class="season">${icon(sn.icon)}<span>${sn.text}</span></div>
+      ${sn ? `<div class="season">${icon(sn.icon)}<span>${sn.text}</span></div>` : ''}
       <div class="panel growing">
         <div><small>Leaves on this tree</small>${meterHTML(ripe(t), `data-live-tree="${esc(t.id)}"`)}</div>
         <button class="btn gold" data-gather>Gather</button>
@@ -173,7 +173,7 @@ function openTree(id) {
     };
   };
   $('[data-release]', sheet).onclick = async () => {
-    if (!confirm(`Release ${t.common} (${t.token})? Its Leaves are gathered first, then the tree leaves your grove and can be registered again by anyone.`)) return;
+    if (!confirm(`Release ${t.common} (${t.token})? Its Leaves are gathered first, then the tree leaves your grove and can be registered again.`)) return;
     try { await game.releaseTree(t.id); } catch (err) { toast(err.offline ? 'Releasing needs a connection' : err.message); return; }
     close();
     setTrees(state.trees);
@@ -202,9 +202,9 @@ async function openWorldTree(token, listing = null) {
       ${cardHTML(t)}
       <p class="hint-flip">Looked after by <b>${esc(t.ownerName)}</b> · tap the card to turn it over</p>
       <div class="co2-row">
-        <div><b>${fmtKg(t.co2Year / 365.25)}</b><span>CO₂ a day</span></div>
-        <div><b>${fmtKg(t.co2Year / 12)}</b><span>a month</span></div>
-        <div><b>${fmtKg(t.co2Year)}</b><span>a year</span></div>
+        <div><b>~${fmtKg(t.co2Year / 365.25)}</b><span>CO₂ a day</span></div>
+        <div><b>~${fmtKg(t.co2Year / 12)}</b><span>a month</span></div>
+        <div><b>~${fmtKg(t.co2Year)}</b><span>a year</span></div>
       </div>
       ${price ? `<div class="panel growing"><div><small>On the Canopy Exchange</small><span class="tick">${fmtLeaves(price)} Leaves</span><small>you have ${fmtLeaves(state.profile.balance)}</small></div>
         <button class="btn gold" data-buy ${state.profile.balance < price ? 'disabled' : ''}>Buy</button></div>`
@@ -307,8 +307,9 @@ async function renderWallet() {
     <div class="panel">
       <div class="eyebrow">Since you became their steward</div>
       <div class="row"><span style="color:var(--dim)">Your trees have captured about</span><b style="font-family:var(--display);font-size:var(--fs-3)" data-live="captured">${fmtKg(cap)}</b></div>
-      ${cap > 0.05 ? `<div class="equiv">${icon('car')}<span>the CO₂ from driving <b>${fmtInt(Math.max(1, eq.carKm))} km</b> in a petrol car</span></div>
-      <div class="equiv">${icon('phone')}<span>or charging a phone <b>${fmtInt(eq.phoneCharges)}</b> times</span></div>` : ''}
+      ${cap >= 0.25 ? `<div class="equiv">${icon('car')}<span>the CO₂ from driving <b>${fmtInt(eq.carKm)} km</b> in an average US petrol car</span></div>
+      <div class="equiv">${icon('phone')}<span>or charging a phone <b>${fmtInt(eq.phoneCharges)}</b> times</span></div>
+      <p class="fine" style="margin:8px 0 0">Comparison figures: US Environmental Protection Agency.</p>` : ''}
     </div>
     <div class="panel">
       <div class="eyebrow">History</div>
@@ -336,16 +337,17 @@ function renderMe() {
     <div class="statgrid">
       <div class="stat"><b>${st.trees}</b><span>trees in your care</span></div>
       <div class="stat"><b>${st.species}</b><span>species found</span></div>
-      <div class="stat"><b>${fmtKg(st.stored)}</b><span>CO₂ held in their wood</span></div>
+      <div class="stat"><b>${st.trees ? '~' : ''}${fmtKg(st.stored)}</b><span>CO₂ held in their wood</span></div>
       <div class="stat"><b>${best >= 0 ? RARITY[best].name : '—'}</b><span>rarest find</span></div>
     </div>
     <div class="panel">
       <div class="eyebrow">How we estimate</div>
       <ul class="method" style="padding-left:18px;margin:0">
-        <li>Wood mass comes from a published forestry equation using species wood density, trunk width and height: <code>0.0673 × (ρ·D²·H)^0.976</code>.</li>
-        <li>Street and garden trees get a 20% reduction, roots add 26%, and 47% of dry wood is carbon.</li>
-        <li>Yearly capture is the CO₂ the tree would hold after one more year of typical growth, minus what it holds today.</li>
+        <li>Wood mass comes from a published equation for tropical trees (Chave and others, 2014), using wood density, trunk width and height: <code>0.0673 × (ρ·D²·H)^0.976</code>.</li>
+        <li>Street and garden trees get a 20% reduction and roots add 26%, as in the US Forest Service’s urban tree method. We count 47% of dry wood as carbon.</li>
+        <li>Yearly capture is the CO₂ the tree would hold after one more year of typical growth, minus what it holds today. Growth and wood density are our own typical figures for each kind of tree, so yearly capture and age are rough.</li>
         <li>Daily and monthly figures are the yearly figure spread evenly, so trees in both hemispheres compare fairly.</li>
+        <li>An unidentified tree uses figures for an average broadleaf tree.</li>
         <li>These are estimates from a photo and a few questions. They are good for play, not for carbon accounting.</li>
       </ul>
     </div>

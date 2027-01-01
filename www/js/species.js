@@ -100,6 +100,8 @@ export const SPECIES = [
   S('fan-palm', 'Fan palm', 'Washingtonia', 'pa', 0.40, 0, 60, 25, 0, 'washingtonia,trachycarpus,livistona,sabal,palmetto'),
   S('acai', 'Açaí palm', 'Euterpe', 'pa', 0.40, 0, 18, 20, 1, 'euterpe oleracea,juçara,euterpe edulis'),
   // — fallbacks when the species can't be told —
+  // growth and wood figures for 'unknown-tree' are the broadleaf ones: the card says the species is not identified
+  S('unknown-tree', 'Unidentified tree', 'Species not identified', 'bd', 0.55, 0.70, 120, 25, 0),
   S('unknown-broadleaf', 'Broadleaf tree', 'Unidentified broadleaf', 'bd', 0.55, 0.70, 120, 25, 0),
   S('unknown-conifer', 'Conifer', 'Unidentified conifer', 'co', 0.42, 0.70, 120, 30, 0),
   S('unknown-palm', 'Palm', 'Unidentified palm', 'pa', 0.45, 0, 40, 18, 0),

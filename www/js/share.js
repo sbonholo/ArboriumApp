@@ -86,7 +86,7 @@ async function cardPicture(t) {
       if ('letterSpacing' in g) g.letterSpacing = '0px';
 
       const base = y + h - pad;
-      [[fmtKg(t.co2Year), 'CO₂ A YEAR'], [`${fmtInt(t.height)} m`, 'TALL'], [`~${fmtInt(t.age)}`, 'YEARS OLD']].forEach(([v, k], i) => {
+      [[`~${fmtKg(t.co2Year)}`, 'CO₂ A YEAR'], [`~${fmtInt(t.height)} m`, 'TALL'], [`~${fmtInt(t.age)}`, 'YEARS OLD']].forEach(([v, k], i) => {
         const sx = x + pad + i * ((w - pad * 2) / 3);
         g.fillStyle = '#eafff4';
         g.font = '800 40px Manrope, sans-serif';

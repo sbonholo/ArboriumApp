@@ -19,7 +19,7 @@ const SYSTEM = `You help people register real trees in a friendly outdoor app. Y
 
 Species: give the common English name and the scientific name. Go down to species only when leaves, bark, flowers, fruit or overall shape support it. When only the genus is clear, give the genus ("Oak", "Quercus"). Confidence is the chance, from 0 to 1, that the name you give is right.
 
-Size: always estimate the trunk width in centimetres, measured at chest height (1.3 m), and the total height in metres. Use anything of known size in the scene: people (about 1.7 m), doors (2.1 m), cars (1.5 m tall, 4.5 m long), storeys (3 m), fences, benches, street lights. Allow for the camera being nearer the trunk than the crown. With nothing to compare against, use what is usual for a tree of that kind with those proportions. A rough number is fine; the person can correct it.
+Size: estimate the trunk width in centimetres, measured at chest height (1.3 m), and the total height in metres. Use anything of known size in the scene: people (about 1.7 m), doors (2.1 m), cars (1.5 m tall, 4.5 m long), storeys (3 m), fences, benches, street lights. Allow for the camera being nearer the trunk than the crown. With nothing to compare against, judge from what the photo shows of its proportions, bark and kind. A rough number is fine; the person can correct it. When the photo shows too little of the trunk or of the whole tree to judge one of them, use 0 for that one: a missing number is better than an invented one.
 
 If the photo shows no living tree (a drawing, a screen, a potted houseplant, an object), set isTree to false, leave the names empty and use 0 for confidence and sizes.
 
@@ -50,7 +50,7 @@ export function cleanReading(j) {
     isTree: true,
     common: text(j.common, 40),
     scientific: text(j.scientific, 60),
-    type: ['broadleaf', 'conifer', 'palm'].includes(j.type) ? j.type : 'broadleaf',
+    type: ['broadleaf', 'conifer', 'palm'].includes(j.type) ? j.type : '',
     confidence: Math.min(1, Math.max(0, Number(j.confidence) || 0)),
   };
   const d = within(j.dbhCm, 2, 900), h = within(j.heightM, 1, 115);

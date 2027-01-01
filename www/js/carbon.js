@@ -69,31 +69,34 @@ export function estimate(dbh, h, sp) {
   };
 }
 
-// What the tree is doing right now, for flavour text. Credits accrue evenly across
+// A general note for the kind of tree, the date and the latitude; null when the species is not known. Credits accrue evenly across
 // the year so that trees are comparable in both hemispheres.
 export function seasonNote(lat, sp, date = new Date()) {
-  if (Math.abs(lat) < 23.5) return { icon: 'sun', text: 'Growing all year round in the tropics' };
+  if (sp.id.startsWith('unknown-')) return null;
+  if (Math.abs(lat) < 23.5) return { icon: 'sun', text: 'In the tropics, trees like this can grow in most months' };
   const doy = (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 0)) / 864e5;
   let s = Math.cos((2 * Math.PI * (doy - 172)) / 365);
   if (lat < 0) s = -s;
   if (sp.t === 'bd') {
-    if (s > 0.35) return { icon: 'sun', text: 'In full leaf: this is its peak capture season' };
-    if (s > -0.35) return { icon: 'fall', text: 'Between seasons: capture is slowing or waking up' };
-    return { icon: 'snow', text: 'Resting for winter: most of its yearly capture happens in the warm months' };
+    if (s > 0.35) return { icon: 'sun', text: 'Trees like this capture the most CO₂ at this time of year' };
+    if (s > -0.35) return { icon: 'fall', text: 'Between seasons: trees like this are slowing down or waking up' };
+    return { icon: 'snow', text: 'Trees like this rest in winter and capture most CO₂ in the warm months' };
   }
-  if (s > 0) return { icon: 'sun', text: 'Evergreen, in its strongest growing months' };
-  return { icon: 'snow', text: 'Evergreen: still capturing, slower in the cold months' };
+  if (s > 0) return { icon: 'sun', text: 'Evergreens like this grow the most at this time of year' };
+  return { icon: 'snow', text: 'Evergreens like this keep capturing, more slowly in the cold months' };
 }
 
-// Everyday comparisons (factual equivalences, not offset claims).
+// Everyday comparisons (factual equivalences, not offset claims). Both figures: US EPA, Greenhouse Gas Equivalencies
+// Calculator, Calculations and References (epa.gov, read Jan 1, 2027).
 export function equivalents(kg) {
   return {
-    carKm: kg / 0.17, // average petrol car ≈ 170 g CO₂ per km
-    phoneCharges: kg / 0.008, // ≈ 8 g per smartphone charge
+    carKm: kg / 0.2442, // average US petrol car: 0.393 kg per mile
+    phoneCharges: kg / 0.0124, // 12.4 g per smartphone charge
   };
 }
 
-// Height (m) and trunk diameter (cm) defaults from the quick field questions.
+// What each one-tap answer stands for: trunk diameter in cm, height in m (a storey is about 3 m).
+// Used only when the person taps it: a size nobody gave is never filled in.
 export const HUG = [
   { key: 'hand', label: 'Both hands fit round it', dbh: 8 },
   { key: 'arm', label: 'One arm goes round', dbh: 20 },
@@ -101,4 +104,12 @@ export const HUG = [
   { key: 'nohug', label: "Can't reach round it", dbh: 75 },
   { key: 'two', label: 'Two people to circle it', dbh: 115 },
   { key: 'giant', label: 'A giant: three or more', dbh: 180 },
+];
+export const TALL = [
+  { h: 2, label: 'About as tall as me' },
+  { h: 4, label: 'A single-storey house' },
+  { h: 8, label: 'Two or three storeys' },
+  { h: 14, label: 'Four or five storeys' },
+  { h: 21, label: 'Six to eight storeys' },
+  { h: 30, label: 'Taller still' },
 ];

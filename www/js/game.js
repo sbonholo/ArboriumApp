@@ -235,6 +235,7 @@ export function nearbyTrees(lat, lng, radiusM) {
 
 // Turn a finished capture into a registered tree and pay the discovery bonus.
 export async function mint(capture) {
+  if (!(capture.dbh > 0 && capture.height > 0)) throw new Error('A tree needs a trunk size and a height'); // never made up
   const sp = speciesById(capture.speciesId);
   const est = estimate(capture.dbh, capture.height, sp);
   const now = Date.now();
@@ -254,6 +255,8 @@ export async function mint(capture) {
     confidence: capture.confidence ?? null,
     dbh: capture.dbh,
     height: capture.height,
+    dbhFrom: capture.dbhFrom, // who gave each size: 'ai' | 'map' | 'steward'
+    heightFrom: capture.heightFrom,
     health: capture.health || '',
     co2Stored: est.stored,
     co2Year: est.year,
@@ -290,7 +293,7 @@ export async function mint(capture) {
     }
   }
   const r = RARITY[tree.rarity];
-  const firstOfSpecies = !state.trees.some((t) => t.speciesId === tree.speciesId);
+  const firstOfSpecies = !sp.id.startsWith('unknown-') && !state.trees.some((t) => t.speciesId === tree.speciesId);
   const xp = r.xp + (firstOfSpecies ? 15 : 0);
   const before = level();
   await store.putTree(tree, capture.photo);
@@ -357,7 +360,7 @@ export async function releaseTree(id) {
 }
 
 export function stats() {
-  const species = new Set(state.trees.map((t) => t.speciesId));
+  const species = new Set(state.trees.map((t) => t.speciesId).filter((id) => !id.startsWith('unknown-')));
   return {
     trees: state.trees.length,
     species: species.size,
