@@ -17,5 +17,8 @@ if which=='wood':
             else: print('DATA',f['key'],base64.b64encode(gzip.compress(b)).decode()) if 'species' not in f['key'] else None
 else:
     import subprocess
-    open('g.pdf','wb').write(get('https://research.fs.usda.gov/download/treesearch/52933.pdf')); subprocess.run(['pdftotext','-layout','g.pdf','g.txt'],check=True)
-    print('DATA growth.txt',base64.b64encode(gzip.compress(open('g.txt','rb').read())).decode())
+    for n,u in (('itree2023','https://www.itreetools.org/documents/1099/UnderstandingiTree2023.pdf'),('chicago','https://research.fs.usda.gov/download/treesearch/4285.pdf')):
+        try:
+            open('g.pdf','wb').write(get(u)); subprocess.run(['pdftotext','-layout','g.pdf','g.txt'],check=True)
+            print('DATA',n+'.txt',base64.b64encode(gzip.compress(open('g.txt','rb').read())).decode())
+        except Exception as e: print('ERR',u,e)
