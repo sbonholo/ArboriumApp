@@ -1,6 +1,6 @@
 // Capture flow: camera → position lock → registry and world-map checks → field notes → mint.
 import { speciesById, matchSpecies, searchSpecies, TYPE_LABEL } from './species.js';
-import { estimate, HUG, TALL, RARITY } from './carbon.js';
+import { estimate, HUG, TALL, RARITY, metres, trunkFromGirth } from './carbon.js';
 import { state, RULES, nearbyTrees, treesAround, cloudOn, mint, sha256Hex, MintRefused, aiPhotos, updateProfile } from './game.js';
 import { wildNear, placeName } from './map.js';
 import { cardHTML, bindCard } from './card.js';
@@ -198,15 +198,13 @@ function readWild(w) {
   const t = w.tags;
   const text = [t.species, t['species:en'], t.taxon, t.genus, t['genus:en']].filter(Boolean);
   const sp = matchSpecies(...text);
-  let circ = num(t.circumference, 0.05, 3000);
-  if (circ && circ > 30) circ /= 100; // some mappers enter centimetres
   return {
     sp,
     label: t['species:en'] || t.species || t.taxon || t['genus:en'] || t.genus || '',
     sci: t.species || t.taxon || t.genus || '',
     fallback: { needleleaved: 'unknown-conifer', palm: 'unknown-palm', broadleaved: 'unknown-broadleaf' }[t.leaf_type] || 'unknown-tree',
-    dbh: circ ? (circ / Math.PI) * 100 : null,
-    height: num(t.height, 1, 115),
+    dbh: trunkFromGirth(t.circumference),
+    height: metres(t.height, 1, 116),
   };
 }
 

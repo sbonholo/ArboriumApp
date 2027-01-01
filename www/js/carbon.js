@@ -26,6 +26,21 @@ export function co2PerYearKg(dbh, h, sp) {
 // Rough age from the trunk. Null for palms: their height does not tell it.
 export const ageYears = (dbh, h, sp) => (isPalm(sp) ? null : Math.max(1, Math.round(dbh / TRUNK_CM_YEAR)));
 
+// A size written on a map record, in metres ("3.8", "380 cm", "30 ft", "12'6\""). Null when it is unreadable or impossible, never a guess.
+export function metres(text, lo, hi) {
+  const m = String(text ?? '').trim().replace(/^[~≈]\s*/, '').replace(/(\d),(\d)/, '$1.$2').match(/^(\d+(?:\.\d+)?)\s*(mm|cm|m|ft|feet|in|'|"|″|′)?(?:\s*(\d+(?:\.\d+)?)\s*(?:"|″|in))?$/i);
+  if (!m) return null;
+  const unit = { mm: 0.001, cm: 0.01, m: 1, ft: 0.3048, feet: 0.3048, "'": 0.3048, '′': 0.3048, in: 0.0254, '"': 0.0254, '″': 0.0254 }[(m[2] || 'm').toLowerCase()];
+  const v = m[1] * unit + (m[3] || 0) * 0.0254;
+  return v >= lo && v <= hi ? v : null;
+}
+// Trunk width in cm from the girth on a map record. A bare number above 30 is taken as centimetres, as some mappers write it.
+export function trunkFromGirth(text) {
+  const bare = /^\d+([.,]\d+)?$/.test(String(text ?? '').trim()) && parseFloat(text) > 30;
+  const girth = metres(bare ? `${text} cm` : text, 0.06, 40);
+  return girth ? (girth / Math.PI) * 100 : null;
+}
+
 export const RARITY = [
   { key: 'common', name: 'Common', color: '#8fe3b4', bonus: 5, xp: 10 },
   { key: 'uncommon', name: 'Uncommon', color: '#5fd0ff', bonus: 10, xp: 20 },
