@@ -2,7 +2,7 @@
 
 Capture real trees, become their steward, and gather Leaves as they pull carbon from the air.
 
-Photograph any tree. Arborium locks its position, checks that nobody has registered it, estimates how much CO₂ it captures, and mints a unique Tree Card with its own token ID. Whoever holds the card gathers the tree's **Leaves**: play credits, 1 Leaf per kilogram of CO₂ the tree is estimated to have captured.
+Photograph any tree. Arborium locks its position, checks that it is not in your grove already, estimates how much CO₂ it captures, and mints a unique Tree Card with its own token ID. Whoever holds the card gathers the tree's **Leaves**: play credits, 1 Leaf per kilogram of CO₂ the tree is estimated to have captured.
 
 > Leaves are play credits based on estimates. They are not certified carbon credits, cannot be used to claim an offset, and have no money value.
 
@@ -45,10 +45,10 @@ Sanity check: an oak 30 cm across and 12 m tall holds about 610 kg of CO₂ and 
 
 ## AI identification (optional)
 
-Set `identifyUrl` in `www/js/config.js` to an HTTPS endpoint. After each photo the app sends:
+Set `identifyUrl` in `www/js/config.js` to an HTTPS endpoint. If the person agreed, the app sends each photo and nothing else:
 
 ```json
-{ "image": "data:image/jpeg;base64,…", "lat": 48.85, "lng": 2.35 }
+{ "image": "data:image/jpeg;base64,…" }
 ```
 
 and reads back any of:

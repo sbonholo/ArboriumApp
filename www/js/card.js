@@ -16,8 +16,8 @@ export async function photoUrl(tree) {
 }
 
 const SOURCE = { map: 'OpenStreetMap record', steward: 'Steward field notes' };
-const namedBy = (t) => (t.speciesId?.startsWith('unknown-') && t.idSource !== 'ai' && t.idSource !== 'map' ? 'Not identified yet'
-  : t.idSource === 'ai' ? `AI ${t.confidence != null && t.confidence < 0.5 ? 'rough' : 'best'} guess from the photo` : SOURCE[t.idSource] || SOURCE.steward);
+const namedBy = (t) => (t.speciesId?.startsWith('unknown-') && t.idSource !== 'ai' && t.idSource !== 'map' ? 'Nobody yet'
+  : t.idSource === 'ai' ? `AI ${t.confidence != null && t.confidence < 0.5 ? 'rough' : 'best'} guess` : SOURCE[t.idSource] || SOURCE.steward);
 const SIZED = { ai: 'AI, from the photo', map: 'OpenStreetMap', steward: 'the steward' };
 // Trees registered before 2.2.0 have no record of who gave the size: then the line is left out.
 const sizedBy = (t) => { const a = SIZED[t.dbhFrom], b = SIZED[t.heightFrom]; return !a || !b ? '' : a === b ? a : `${a} (trunk), ${b} (height)`; };
@@ -49,9 +49,9 @@ export function cardHTML(t) {
           <canvas></canvas>
           <div class="back-title">Spirit of ${esc(t.token)}</div>
           <dl>
-            <dt>CO₂ held in its wood</dt><dd>about ${fmtKg(t.co2Stored)}</dd>
+            <dt>CO₂ in its wood</dt><dd>about ${fmtKg(t.co2Stored)}</dd>
             <dt>Trunk</dt><dd>about ${fmtInt(t.dbh)} cm across</dd>
-            ${sizedBy(t) ? `<dt>Size estimated by</dt><dd>${sizedBy(t)}</dd>` : ''}
+            ${sizedBy(t) ? `<dt>Size by</dt><dd>${sizedBy(t)}</dd>` : ''}
             <dt>Where</dt><dd>${esc(t.place || fmtCoords(t.lat, t.lng))}</dd>
             <dt>Position</dt><dd>${fmtCoords(t.lat, t.lng)}${t.osmId ? '' : ` ±${fmtInt(t.accuracy)} m`}</dd>
             <dt>Identified by</dt><dd>${namedBy(t)}</dd>
