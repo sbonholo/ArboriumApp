@@ -1,5 +1,5 @@
 // Runs without a key, a network or a charge: node --test, with a stand-in for the Claude API.
-// Needs @anthropic-ai/sdk and @electric-sql/pglite installed next to it (npm run test:identify in tools/tree-eval).
+// Needs @anthropic-ai/sdk and @electric-sql/pglite: MODULES=<folder holding node_modules> node --test identify.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http'; import fs from 'node:fs';
 import { createRequire } from 'node:module'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 import { makeHandler, MAX_BODY } from './handler.mjs';

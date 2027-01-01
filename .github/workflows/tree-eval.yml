@@ -1,0 +1,21 @@
+# PAID when the secret ANTHROPIC_API_KEY exists: about US$0.60 a run, never above US$0.80. See tools/tree-eval/README.md.
+# Starts only when the file tools/tree-eval/RUN changes, or by hand. Publishes nothing.
+name: Tree photo test
+on:
+  push: { branches: [tree-ai], paths: ["tools/tree-eval/RUN"] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: tree-eval, cancel-in-progress: false }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null
+      - run: npm i --no-save --no-audit --no-fund --silent @anthropic-ai/sdk@1.25.0 @electric-sql/pglite
+      - run: MODULES=. node --test supabase/functions/identify/identify.test.mjs
+      - env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}", BUDGET_USD: "0.80" }
+        run: node tools/tree-eval/run.mjs "$(cat tools/tree-eval/RUN)"
