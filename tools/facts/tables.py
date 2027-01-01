@@ -16,11 +16,6 @@ if which=='wood':
                 z=zipfile.ZipFile(io.BytesIO(b)); print(z.namelist())
             else: print('DATA',f['key'],base64.b64encode(gzip.compress(b)).decode()) if 'species' not in f['key'] else None
 else:
-    j=json.loads(get('https://api.figshare.com/v2/articles/27006565')); print('TITLE',j['title'],'| LICENSE',j.get('license'),'| DOI',j.get('doi')); print('REFS',j.get('references'),j.get('related_materials'))
-    for f in j['files']: print('FILE',f['name'],f['size'],f['download_url'],f.get('is_link_only'))
-    for f in j['files']:
-        if f.get('is_link_only') or f['size']>150e6: continue
-        b=get(f['download_url']); print('SIG',b[:8])
-        if b[:2]==b'PK':
-            z=zipfile.ZipFile(io.BytesIO(b))
-            for n in z.namelist(): print('IN',n,z.getinfo(n).file_size)
+    import subprocess
+    open('g.pdf','wb').write(get('https://research.fs.usda.gov/download/treesearch/52933.pdf')); subprocess.run(['pdftotext','-layout','g.pdf','g.txt'],check=True)
+    print('DATA growth.txt',base64.b64encode(gzip.compress(open('g.txt','rb').read())).decode())
