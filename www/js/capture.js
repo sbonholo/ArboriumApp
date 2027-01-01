@@ -165,7 +165,7 @@ function askStep() {
   root.innerHTML = `
     <div class="cap-top"><button class="cap-x" data-x aria-label="Close">${icon('close')}</button>${gpsChip()}</div>
     <div class="cam"><img class="still" src="${s.stillUrl}" alt=""><div class="scan-veil"></div>
-      <div class="cam-msg"><h3>Shall we name your tree?</h3>
+      <div class="cam-msg ask-ai"><h3>Shall we name your tree?</h3>
       <p>Arborium can also estimate its size. To do that, it sends your tree photos to our server and to Anthropic, whose AI reads them and deletes them within 30 days.</p>
       <p>We don’t keep them, and your name and location are not sent.</p>
       <button class="btn primary" data-yes>Yes, read my tree photos</button>

@@ -285,6 +285,8 @@ body[data-view='grove'] #view-grove, body[data-view='market'] #view-market, body
 .shutter[disabled] { opacity: .4; }
 .cam-alt { justify-self: start; font-size: var(--fs-1); font-weight: 700; color: var(--ink); padding: 10px 12px; border-radius: 12px; background: rgba(2, 12, 8, .55); border: 1px solid rgba(255, 255, 255, .18); }
 .cam-msg { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 40px; gap: 14px; color: var(--dim); background: rgba(2, 10, 7, .84); }
+.ask-ai { padding: 70px 30px 30px; }
+.ask-ai p { margin: 0; }
 .cam-msg h3 { color: var(--ink); font-size: var(--fs-3); }
 
 .scan-veil { position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, rgba(4, 20, 14, .1), rgba(2, 10, 7, .78)); }
