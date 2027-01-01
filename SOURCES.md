@@ -90,7 +90,7 @@ One that makes it lean high: shaded and park trees grow more slowly than street 
 | Tamarind | Tamarindus indica | 0.77 | 28 | 10 |
 | Tropical almond | Terminalia catappa | 0.50 | 24 | 7 |
 | Casuarina | Casuarina (genus average) | 0.78 | 91 | 21 |
-| Pōhutukawa | Metrosideros (genus average) | 0.71 | 27 | 12 |
+| Pohutukawa | Metrosideros (genus average) | 0.71 | 27 | 12 |
 | Pine | Pinus (genus average) | 0.46 | 13011 | 150 |
 | Spruce | Picea (genus average) | 0.44 | 1156 | 55 |
 | Fir | Abies (genus average) | 0.40 | 513 | 40 |

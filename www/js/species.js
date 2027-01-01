@@ -73,7 +73,7 @@ export const SPECIES = [
   S('tamarind', 'Tamarind', 'Tamarindus indica', 'be', 0.77, 2, 'tamarindus,tamarindo'),
   S('almond-tropical', 'Tropical almond', 'Terminalia catappa', 'bd', 0.50, 0, 'terminalia,amendoeira,chapéu-de-sol,sete-copas'),
   S('casuarina', 'Casuarina', 'Casuarina', 'be', 0.78, 0, 'she-oak,australian pine'),
-  S('pohutukawa', 'Pōhutukawa', 'Metrosideros excelsa', 'be', 0.71, 2, 'metrosideros'),
+  S('pohutukawa', 'Pohutukawa', 'Metrosideros excelsa', 'be', 0.71, 2, 'metrosideros'),
   // — conifers —
   S('pine', 'Pine', 'Pinus', 'co', 0.46, 0, 'scots pine,stone pine,loblolly,ponderosa,pinheiro,pino,kiefer'),
   S('spruce', 'Spruce', 'Picea', 'co', 0.44, 0, 'norway spruce,blue spruce,abeto,fichte,épicéa'),
