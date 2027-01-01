@@ -131,6 +131,14 @@ body:not([data-view='map']) #map-ui { display: none; }
 body[data-view='grove'] #view-grove, body[data-view='market'] #view-market, body[data-view='wallet'] #view-wallet, body[data-view='me'] #view-me { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 .view > * { max-width: 560px; margin-left: auto; margin-right: auto; }
 .view h2 { font-size: var(--fs-4); line-height: 1.05; }
+.name-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.name-row h2 { min-width: 0; overflow-wrap: anywhere; }
+.name-row .btn { flex: none; min-height: 44px; }
+.name-row .ic { width: 16px; height: 16px; color: var(--leaf); }
+#rename { display: grid; gap: 12px; }
+#rename label { color: var(--dim); font-weight: 600; }
+#rename .fine { margin: 0; }
+.name-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .view .sub { color: var(--dim); margin: 6px 0 20px; }
 .eyebrow { font-size: var(--fs-1); font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--leaf); margin-bottom: 6px; }
 
@@ -378,8 +386,9 @@ input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius
 #splash .tag { font-family: var(--display); font-style: italic; font-size: var(--fs-3); color: var(--dim); margin: 6px 0 26px; animation: rise 1.2s .6s var(--ease) both; }
 #onboard { display: grid; gap: 12px; animation: rise .8s var(--ease) both; }
 #onboard label { font-size: var(--fs-2); color: var(--dim); font-weight: 600; }
-#onboard input { height: 54px; border-radius: 16px; border: 1px solid var(--line2); background: rgba(14, 40, 30, .7); text-align: center; font-size: var(--fs-3); font-weight: 700; outline: none; user-select: text; -webkit-user-select: text; }
-#onboard input:focus { border-color: var(--leaf); box-shadow: 0 0 0 4px rgba(125, 255, 185, .12); }
+#onboard input, #rename input { height: 54px; border-radius: 16px; border: 1px solid var(--line2); background: rgba(14, 40, 30, .7); text-align: center; font-size: var(--fs-3); font-weight: 700; outline: none; user-select: text; -webkit-user-select: text; }
+#rename input { text-align: left; padding: 0 16px; width: 100%; min-width: 0; }
+#onboard input:focus, #rename input:focus { border-color: var(--leaf); box-shadow: 0 0 0 4px rgba(125, 255, 185, .12); }
 
 /* ---------- misc ---------- */
 #fx { position: fixed; inset: 0; z-index: 95; width: 100%; height: 100%; pointer-events: none; }

@@ -45,6 +45,11 @@ export const store = {
   },
   saveProfile(p) { return tx('meta', 'readwrite', (s) => { s.put(p, 'profile'); }); },
 
+  // A new steward name goes on the profile and on every Tree Card in one step, so they never disagree.
+  saveNamed(profile, trees) {
+    return tx(['trees', 'meta'], 'readwrite', (t, m) => { trees.forEach((x) => t.put(x)); m.put(profile, 'profile'); });
+  },
+
   async listTrees() {
     const db = await open();
     return req(db.transaction('trees').objectStore('trees').getAll());

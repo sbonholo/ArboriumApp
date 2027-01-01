@@ -326,7 +326,7 @@ function renderMe() {
   const best = state.trees.reduce((m, t) => Math.max(m, t.rarity), -1);
   el.innerHTML = `
     <div class="eyebrow">Steward</div>
-    <h2>${esc(p.name)}</h2>
+    <div id="me-name"></div>
     <div class="panel" style="margin-top:16px">
       <div class="row"><b style="font-family:var(--display);font-size:var(--fs-3)">${lv.name}</b><span style="color:var(--dim);font-size:var(--fs-2)">${fmtInt(p.xp)} XP</span></div>
       <div class="levelbar"><i style="width:${Math.round(lv.progress * 100)}%"></i></div>
@@ -358,6 +358,7 @@ function renderMe() {
     </div>
     <p class="fine">${game.cloudOn() && !IN_APP ? 'Your Export file holds your steward key: keep it private, it is what proves these trees are yours. ' : ''}Map data © OpenStreetMap contributors, tiles by OpenFreeMap. Place names by Nominatim. Arborium sends a tree's position to these services to draw the map and name the street. <a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">Privacy policy</a></p>
     <div class="brandmark"><img src="img/logo-192.webp" alt=""><div><b>Arborium</b><span>Every tree is a treasure</span></div></div>`;
+  showName();
   $('[data-sound]', el).onclick = async (e) => {
     const on = e.currentTarget.getAttribute('aria-checked') !== 'true';
     e.currentTarget.setAttribute('aria-checked', on);
@@ -372,6 +373,46 @@ function renderMe() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
+}
+
+// The name at the top of the profile: shown with an Edit button, or as a small form in its place.
+function showName({ focus = false } = {}) {
+  const box = $('#me-name');
+  box.innerHTML = `<div class="name-row"><h2>${esc(state.profile.name)}</h2><button class="btn small" data-rename aria-label="Edit your name">${icon('edit')} Edit</button></div>`;
+  const edit = $('[data-rename]', box);
+  edit.onclick = editName;
+  if (focus) edit.focus({ preventScroll: true });
+}
+function editName() {
+  const box = $('#me-name');
+  box.innerHTML = `
+    <form id="rename">
+      <label for="new-name">What should the forest call you?</label>
+      <input id="new-name" maxlength="${game.NAME_MAX}" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" placeholder="Your steward name">
+      <div class="name-actions"><button class="btn" type="button" data-cancel>Cancel</button><button class="btn primary" type="submit">Save</button></div>
+      <p class="fine">Shown here and on your Tree Cards. Your trees, XP and Leaves stay the same.</p>
+    </form>`;
+  const form = $('#rename'), input = $('#new-name'), save = $('[type="submit"]', form);
+  input.value = state.profile.name;
+  input.oninput = () => { save.disabled = !input.value.trim(); };
+  $('[data-cancel]', form).onclick = () => showName({ focus: true });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (save.disabled) return;
+    save.disabled = true;
+    const before = state.profile.name;
+    try { await game.renameSteward(input.value); } catch (err) {
+      console.error(err);
+      save.disabled = false;
+      toast('Your name could not be saved. Please try again.');
+      return;
+    }
+    paintHud();
+    showName({ focus: true });
+    if (state.profile.name !== before) toast('Your name is updated');
+  };
+  input.focus({ preventScroll: true });
+  input.select();
 }
 
 // ---------- capture ----------
@@ -498,7 +539,7 @@ async function boot() {
     guide();
     paintHud();
     const v = document.body.dataset.view;
-    if (v && v !== 'map' && $('#sheet').hidden) show(v);
+    if (v && v !== 'map' && $('#sheet').hidden && !(v === 'me' && $('#rename'))) show(v); // never wipes a name being typed
   });
   addEventListener('online', () => game.sync());
   document.addEventListener('visibilitychange', () => { if (!document.hidden && state.profile) game.sync(); });
@@ -572,6 +613,7 @@ window.arboriumBack = () => {
     if (splash.classList.contains('onboarding') && introAt() > 0) { introGo(introAt() - 1); return true; }
     return false;
   }
+  if (document.body.dataset.view === 'me' && $('#rename')) { showName(); return true; }
   if (document.body.dataset.view !== 'map') { show('map'); return true; }
   return false;
 };

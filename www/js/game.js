@@ -91,7 +91,11 @@ async function doSync() {
   const p = state.profile;
   if (!p.key) { p.key = cloud.newKey(); await store.saveProfile(p); }
   try {
-    if (!p.cloudId) applySteward(await cloud.rpc('arb_join', { p_key: p.key, p_name: p.name }));
+    if (!p.cloudId || p.renamed) { // joining again with the same key updates the name there
+      const name = p.name;
+      applySteward(await cloud.rpc('arb_join', { p_key: p.key, p_name: name }));
+      if (p.name === name) delete p.renamed;
+    }
     for (const t of state.trees.filter((x) => !x.cloud && !x.conflict)) {
       const r = await pushMint(t, Boolean(t.confirmedDistinct));
       if (r.ok) { mergeServerTree(t, r.tree); delete t.cardThumb; } else t.conflict = r.reason;
@@ -159,10 +163,13 @@ export class MintRefused extends Error {
   constructor(reason, nearby = []) { super(reason); this.reason = reason; this.nearby = nearby; }
 }
 
+export const NAME_MAX = 24;
+const cleanName = (name) => name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
+
 export async function createProfile(name) {
   state.profile = {
     id: crypto.randomUUID(),
-    name: name.trim().slice(0, 24) || 'Steward',
+    name: cleanName(name) || 'Steward',
     createdAt: Date.now(),
     balance: 0,
     xp: 0,
@@ -173,6 +180,22 @@ export async function createProfile(name) {
   await store.saveProfile(state.profile);
   emit('profile');
   sync();
+}
+
+// Changes only the name: trees, XP, rank and Leaves stay. False when there is no name to save.
+export async function renameSteward(raw) {
+  const name = cleanName(raw), p = state.profile;
+  if (!name) return false;
+  if (name === p.name) return true;
+  const renamed = { ...p, name };
+  if (cloudOn()) renamed.renamed = true; // told to the shared registry on the next sync
+  const trees = state.trees.map((t) => ({ ...t, ownerName: name }));
+  await store.saveNamed(renamed, trees);
+  Object.assign(p, renamed);
+  state.trees.forEach((t) => { t.ownerName = name; });
+  emit('profile');
+  sync();
+  return true;
 }
 
 export async function updateProfile(patch) {
