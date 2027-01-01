@@ -1,0 +1,15 @@
+# Looks for openly licensed photos of known trees for the accuracy test. Free: no key, no AI call, nothing published.
+name: Tree photos for the test
+on:
+  push: { branches: [tree-ai], paths: ["tools/tree-eval/find.mjs", ".github/workflows/tree-eval-find.yml"] }
+permissions: { contents: read }
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null
+      - run: node tools/tree-eval/find.mjs
