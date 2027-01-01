@@ -9,4 +9,4 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - run: node tools/facts/trees.mjs
+      - run: node tools/facts/look.mjs Q98444561 Q98444566 Q55742305 Q1576115 Q12020741 Q12018864 Q98443978 Q98443977 Q21086069 Q26784525 Q12024263 Q21885983 Q12051342
