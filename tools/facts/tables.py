@@ -10,13 +10,17 @@ if which=='wood':
     j=json.loads(get('https://zenodo.org/api/records/18262736')); print('TITLE',j['metadata']['title'],'| LICENSE',j['metadata'].get('license'),'| DOI',j.get('doi'))
     for f in j['files']: print('FILE',f['key'],f['size'])
     for f in j['files']:
-        if re.search(r'\.(csv|txt|md|zip)$',f['key'],re.I) and f['size']<80e6:
+        if 'gwddagg' in f['key'] and re.search(r'\.(csv|txt|md|zip)$',f['key'],re.I) and f['size']<80e6:
             b=get(f['links']['self']); open('w_'+f['key'].replace('/','_'),'wb').write(b)
             if f['key'].endswith('.zip'):
                 z=zipfile.ZipFile(io.BytesIO(b)); print(z.namelist())
-            else: print('HEAD',f['key'],b[:1500].decode('utf8','replace'))
+            else: print('DATA',f['key'],base64.b64encode(gzip.compress(b)).decode()) if 'species' not in f['key'] else None
 else:
-    for page in ('https://www.fs.usda.gov/rds/archive/catalog/RDS-2016-0005','https://agdatacommons.nal.usda.gov/articles/dataset/Urban_tree_database/27006565'):
-        try:
-            t=get(page).decode('utf8','replace'); links=sorted(set(re.findall(r'href="([^"]*(?:zip|csv|download|ndownloader|box\.com)[^"]*)"',t,re.I))); print('LINKS',links[:40]); print('TEXT',re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',t))[:2500])
-        except Exception as e: print('ERR',page,e)
+    j=json.loads(get('https://api.figshare.com/v2/articles/27006565')); print('TITLE',j['title'],'| LICENSE',j.get('license'),'| DOI',j.get('doi')); print('REFS',j.get('references'),j.get('related_materials'))
+    for f in j['files']: print('FILE',f['name'],f['size'],f['download_url'],f.get('is_link_only'))
+    for f in j['files']:
+        if f.get('is_link_only') or f['size']>150e6: continue
+        b=get(f['download_url']); print('SIG',b[:8])
+        if b[:2]==b'PK':
+            z=zipfile.ZipFile(io.BytesIO(b))
+            for n in z.namelist(): print('IN',n,z.getinfo(n).file_size)
